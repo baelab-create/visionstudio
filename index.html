@@ -615,6 +615,7 @@
                 <span id="focalBadge" style="font-size:10px; color:#818cf8; font-weight:700;">48mm 광학 렌더링</span>
               </div>
               <div id="focalGrid" class="grid-3"></div>
+              <div id="focalNote" style="font-size:10px; color:var(--muted); margin-top:5px;"></div>
             </div>
             <div style="display:flex; flex-direction:column; gap:6px;">
               <label class="checkbox-row">
@@ -1372,12 +1373,17 @@
         gEl.appendChild(wrap);
         container.appendChild(gEl);
       });
+      if ($('focalGrid')) renderRealismControls();
     }
 
     function renderRealismControls() {
       $('realismEnabledToggle').checked = state.realism.enabled;
       $('realismBody').style.display = state.realism.enabled ? 'flex' : 'none';
-      $('focalBadge').textContent = state.realism.lensFocalLength + ' 광학 렌더링';
+      const angleMode = state.cameraAngles.length > 0;
+      $('focalBadge').textContent = angleMode ? '구도별 렌즈 자동 적용' : state.realism.lensFocalLength + ' 광학 렌더링';
+      $('focalNote').textContent = angleMode
+        ? '구도를 선택하면 각 구도에 맞춘 렌즈(16~100mm)가 자동 적용되어 이 설정은 쓰이지 않습니다. 구도를 모두 해제하면 다시 적용됩니다.'
+        : '구도 미선택(기본 · 포즈 구도 유지) 시에만 적용됩니다: 24mm 넓게 · 48mm 표준 · 77mm 인물 압축.';
       $('skinTextureCheck').checked = state.realism.naturalSkinTexture;
       $('ambientLightCheck').checked = state.realism.rawAmbientLighting;
 
@@ -1403,6 +1409,7 @@
         btn.textContent = f === '24mm' ? '24mm (1x)' : f === '48mm' ? '48mm (2x)' : '77mm (3x)';
         btn.style.fontSize = '11px';
         btn.style.fontWeight = '700';
+        btn.disabled = angleMode;
         btn.onclick = () => { state.realism.lensFocalLength = f; renderRealismControls(); };
         fGrid.appendChild(btn);
       });
@@ -1985,7 +1992,7 @@
               backgroundLabel: state.customBackgroundImage ? '커스텀 배경' : (bgPreset ? bgPreset.label : null),
               realismEnabled: state.realism.enabled,
               realismMode: state.realism.enabled ? state.realism.mode : 'none',
-              lensFocalLength: state.realism.lensFocalLength,
+              lensFocalLength: angleId ? ((getAngleById(angleId)?.tip || '').match(/\d+mm/)?.[0] || '구도별') : state.realism.lensFocalLength,
               naturalSkinTexture: state.realism.naturalSkinTexture,
               providerLabel: meta.shortName + ' (' + model + ')',
               createdAt: Date.now()
