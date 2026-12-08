@@ -2311,7 +2311,8 @@
             const msg = String(err?.message || err);
             if (/API 키|api key|401|403|invalid|CORS/i.test(msg)) { abortErr = abortErr || err; return; }
             // 처음 두 장이 같은 이유로 실패하면 설정 문제로 보고 즉시 중단
-            if (state.drafts.length === 0 && failures.length === 2 && failures[0].split(': ').slice(1).join(': ') === failures[1].split(': ').slice(1).join(': ')) {
+            const isModeration = /moderation|safety|policy|blocked|SAFETY|PROHIBITED/i.test(msg);
+            if (!isModeration && state.drafts.length === 0 && failures.length === 2 && failures[0].split(': ').slice(1).join(': ') === failures[1].split(': ').slice(1).join(': ')) {
               abortErr = abortErr || new Error('같은 오류가 반복되어 생성을 중단했습니다 → ' + msg);
             }
           }
@@ -2321,8 +2322,14 @@
         await Promise.all(Array.from({ length: CONCURRENCY }, worker));
         if (abortErr) throw abortErr;
         if (failures.length) {
-          if (state.drafts.length === 0) throw new Error(failures[failures.length - 1]);
-          showError(state.drafts.length + '/' + angleQueue.length + '장 생성 완료 · 실패 ' + failures.length + '건 → ' + failures.join(' / '));
+          if (state.drafts.length === 0) {
+            const last = failures[failures.length - 1];
+            throw new Error(/moderation|safety|policy|blocked|PROHIBITED/i.test(last)
+              ? '모든 이미지가 AI 업체의 콘텐츠 안전 정책(moderation)으로 거절되었습니다. 의상 노출도·구도를 조정해 주세요. → ' + last
+              : last);
+          }
+          const modCount = failures.filter(f => /moderation|safety|policy|blocked|PROHIBITED/i.test(f)).length;
+          showError(state.drafts.length + '/' + angleQueue.length + '장 생성 완료 · 실패 ' + failures.length + '건' + (modCount ? ' (이 중 ' + modCount + '건은 AI 업체의 콘텐츠 안전 정책으로 거절됨)' : '') + ' → ' + failures.join(' / '));
         }
       } catch (err) {
         showError(err.message || '이미지 생성 중 오류가 발생했습니다.');
