@@ -1094,8 +1094,8 @@
       });
     }
 
-    // ── 최근 사용 이미지 (슬롯 1·2·3, 각 최대 3개, IndexedDB 저장) ──
-    const RECENT_MAX = 3;
+    // ── 최근 사용 이미지 (슬롯 1·2·3, 각 최대 5개, IndexedDB 저장) ──
+    const RECENT_MAX = 5;
     const recentImages = { 1: [], 2: [], 3: [] };
     let recentDbPromise = null;
     function openRecentDb() {
