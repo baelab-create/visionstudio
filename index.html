@@ -166,6 +166,14 @@
     }
     .slot-num.done { background: var(--emerald-soft); color: #34d399; border-color: rgba(16, 185, 129, 0.45); }
     .slot-actions { display: flex; align-items: center; gap: 4px; }
+    .recent-row { display:flex; align-items:center; gap:6px; margin-top:7px; }
+    .recent-row .recent-label { font-size:10px; color:var(--muted); font-weight:700; flex-shrink:0; }
+    .recent-thumb { position:relative; width:44px; height:44px; border-radius:7px; overflow:hidden; border:1px solid var(--border-strong); background:#000; flex-shrink:0; }
+    .recent-thumb:hover { border-color:var(--accent-hover); }
+    .recent-thumb.current { border-color:var(--emerald); box-shadow:0 0 0 1px var(--emerald); }
+    .recent-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+    .recent-del { position:absolute; top:1px; right:1px; width:15px; height:15px; border-radius:50%; background:rgba(0,0,0,0.75); color:#fff; font-size:10px; line-height:15px; text-align:center; display:none; }
+    .recent-thumb:hover .recent-del { display:block; }
     .mini-btn {
       padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 600;
       border: 1px solid var(--border-strong); background: #22222a; color: #d4d4d8;
@@ -1086,7 +1094,90 @@
       });
     }
 
+    // ── 최근 사용 이미지 (슬롯 1·2·3, 각 최대 3개, IndexedDB 저장) ──
+    const RECENT_MAX = 3;
+    const recentImages = { 1: [], 2: [], 3: [] };
+    let recentDbPromise = null;
+    function openRecentDb() {
+      if (recentDbPromise) return recentDbPromise;
+      recentDbPromise = new Promise((resolve, reject) => {
+        try {
+          const req = indexedDB.open('visionstudio_recent', 1);
+          req.onupgradeneeded = () => req.result.createObjectStore('slots');
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        } catch (e) { reject(e); }
+      });
+      return recentDbPromise;
+    }
+    async function loadRecentImages() {
+      try {
+        const db = await openRecentDb();
+        await Promise.all([1, 2, 3].map(n => new Promise(res => {
+          const r = db.transaction('slots').objectStore('slots').get('slot' + n);
+          r.onsuccess = () => { recentImages[n] = Array.isArray(r.result) ? r.result.slice(0, RECENT_MAX) : []; res(); };
+          r.onerror = () => res();
+        })));
+      } catch {}
+      renderRecentRows();
+    }
+    async function persistRecent(n) {
+      try {
+        const db = await openRecentDb();
+        db.transaction('slots', 'readwrite').objectStore('slots').put(recentImages[n], 'slot' + n);
+      } catch {}
+    }
+    function pushRecent(n, dataUrl) {
+      if (!dataUrl || ![1, 2, 3].includes(n)) return;
+      recentImages[n] = [dataUrl, ...recentImages[n].filter(u => u !== dataUrl)].slice(0, RECENT_MAX);
+      persistRecent(n);
+    }
+    function removeRecent(n, idx) {
+      recentImages[n].splice(idx, 1);
+      persistRecent(n);
+      renderRecentRows();
+    }
+    function renderRecentRows() {
+      const cur = { 1: state.faceImage, 2: state.poseImage, 3: state.outfitImage };
+      [1, 2, 3].forEach(n => {
+        const card = $('slotCard' + n);
+        if (!card) return;
+        let row = $('recentRow' + n);
+        if (!row) {
+          row = document.createElement('div');
+          row.id = 'recentRow' + n;
+          row.className = 'recent-row';
+          $('fileInput' + n).insertAdjacentElement('afterend', row);
+        }
+        row.textContent = '';
+        const list = recentImages[n];
+        row.style.display = list.length ? 'flex' : 'none';
+        if (!list.length) return;
+        const lb = document.createElement('span');
+        lb.className = 'recent-label';
+        lb.textContent = '최근 ' + list.length + '개';
+        row.appendChild(lb);
+        list.forEach((url, idx) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'recent-thumb' + (url === cur[n] ? ' current' : '');
+          b.title = '클릭하여 다시 불러오기';
+          const im = document.createElement('img');
+          im.src = url; im.alt = '최근 ' + (idx + 1);
+          const del = document.createElement('span');
+          del.className = 'recent-del';
+          del.textContent = '×';
+          del.title = '최근 목록에서 삭제';
+          del.onclick = (e) => { e.stopPropagation(); removeRecent(n, idx); };
+          b.onclick = (e) => { e.stopPropagation(); setActiveSlot(n); setSlotImage(n, url); showToast('최근 이미지를 슬롯 #' + n + '에 불러왔습니다.'); };
+          b.appendChild(im); b.appendChild(del);
+          row.appendChild(b);
+        });
+      });
+    }
+
     function setSlotImage(slotNum, dataUrl) {
+      pushRecent(slotNum, dataUrl);
       if (slotNum === 1) {
         state.faceImage = dataUrl;
         try {
@@ -1099,6 +1190,7 @@
         state.outfitImage = dataUrl;
       }
       renderSlots();
+      renderRecentRows();
       renderTextGuideStatus();
     }
 
@@ -2470,6 +2562,8 @@
 
     // Boot
     initEvents();
+    if (state.faceImage) recentImages[1] = [state.faceImage];
+    loadRecentImages().then(() => { if (state.faceImage) { pushRecent(1, state.faceImage); renderRecentRows(); } });
     updateAiHeaderStatus();
     renderSlots();
     renderBackgrounds();
