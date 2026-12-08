@@ -166,6 +166,13 @@
     }
     .slot-num.done { background: var(--emerald-soft); color: #34d399; border-color: rgba(16, 185, 129, 0.45); }
     .slot-actions { display: flex; align-items: center; gap: 4px; }
+    .history-bar { border:1px solid var(--border); background:var(--panel); border-radius:12px; padding:9px 11px; margin-bottom:14px; display:flex; flex-direction:column; gap:7px; }
+    .history-head { display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:800; }
+    .history-strip { display:flex; gap:7px; overflow-x:auto; padding-bottom:3px; }
+    .history-thumb { position:relative; width:64px; height:80px; flex-shrink:0; border-radius:8px; overflow:hidden; border:1px solid var(--border-strong); background:#000; }
+    .history-thumb:hover { border-color:var(--accent-hover); }
+    .history-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+    .history-thumb .h-tag { position:absolute; left:2px; bottom:2px; right:2px; font-size:8px; background:rgba(0,0,0,0.72); color:#fff; border-radius:4px; padding:1px 3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .recent-row { display:flex; align-items:center; gap:6px; margin-top:7px; }
     .recent-row .recent-label { font-size:10px; color:var(--muted); font-weight:700; flex-shrink:0; }
     .recent-thumb { position:relative; width:44px; height:44px; border-radius:7px; overflow:hidden; border:1px solid var(--border-strong); background:#000; flex-shrink:0; }
@@ -445,7 +452,7 @@
       .inspector { grid-template-columns: 1fr; }
     }
   </style>
-<script src="/_aistudio-iframe.js?v=659ba4cc"></script></head>
+</head>
 <body>
   <div class="app-shell">
     <!-- Top Header -->
@@ -607,7 +614,7 @@
           <div id="realismBody" style="display:flex; flex-direction:column; gap:10px; border-top:1px solid rgba(255,255,255,0.08); padding-top:10px;">
             <div>
               <div class="angle-group-title">촬영 모드 프리셋 (카메라 질감 · 조명 톤)</div>
-              <div id="realismModesGrid" class="grid-2"></div>
+              <div id="realismModesGrid" style="display:flex; flex-direction:column; gap:6px;"></div>
             </div>
             <div>
               <div class="section-head" style="margin-bottom:5px;">
@@ -633,7 +640,7 @@
         <!-- Aspect Ratio -->
         <div class="card">
           <div class="section-title">화면 비율 (Aspect Ratio)</div>
-          <div id="ratioGrid" class="grid-4"></div>
+          <div id="ratioGrid" class="grid-3"></div>
         </div>
 
         <!-- Text Guide (Pose / Outfit / Mood) -->
@@ -663,6 +670,13 @@
 
       <!-- Main Stage -->
       <section class="stage" id="stageContainer">
+        <div id="historyBar" class="history-bar" style="display:none;">
+          <div class="history-head">
+            <span id="historyTitle">최근 생성 기록</span>
+            <button type="button" id="clearHistoryBtn" class="mini-btn mini-btn-danger">기록 비우기</button>
+          </div>
+          <div id="historyStrip" class="history-strip"></div>
+        </div>
         <!-- Empty State -->
         <div id="emptyState" class="empty-state">
           <div class="empty-icon">📷</div>
@@ -913,15 +927,16 @@
     };
 
     const REALISM_MODES = [
-      { id: 'iphone_14_pro_closeup', name: 'iPhone 14 Pro 48MP', desc: '무보정 쿼드픽셀 모공 디테일', fileLabel: 'iPhone14Pro_48MP', display: 'iPhone 14 Pro 48MP 극사실' },
-      { id: 'iphone_portrait', name: 'iPhone 인물 모드', desc: '자연스러운 광학 배경 분리', fileLabel: 'iPhone_인물모드', display: 'iPhone 인물 모드' },
-      { id: 'studio_editorial', name: '스튜디오 화보 35mm', desc: '전문 스튜디오 조명 · 선명도', fileLabel: '스튜디오화보_35mm', display: '스튜디오 화보 35mm' },
-      { id: 'natural_snapshot', name: '자연광 라이프스냅', desc: '핸드헬드 자연광 일상 스냅', fileLabel: '자연광_라이프스냅', display: '자연광 라이프스냅' }
+      { id: 'iphone_14_pro_closeup', name: '스마트폰 무보정 (iPhone 48MP)', desc: '실내 자연광 · 깊은 심도 · 보정 없는 리얼 폰카', fileLabel: 'iPhone_무보정', display: '스마트폰 무보정 (iPhone 48MP)' },
+      { id: 'studio_editorial', name: '스튜디오 화보 (스트로브)', desc: '소프트박스+림라이트 · 매거진 컬러그레이딩', fileLabel: '스튜디오화보', display: '스튜디오 화보 (스트로브)' },
+      { id: 'natural_snapshot', name: '필름 감성 라이프스냅', desc: '창가 골든아워 · 필름 그레인 · 캔디드 순간', fileLabel: '필름_라이프스냅', display: '필름 감성 라이프스냅' }
     ];
 
     const RATIOS = [
       { value: '1:1', sub: '정사각형' },
       { value: '4:5', sub: '인스타 세로' },
+      { value: '3:4', sub: '화보 세로' },
+      { value: '2:3', sub: '프린트 · 포스터' },
       { value: '9:16', sub: '릴스·쇼츠' },
       { value: '16:9', sub: '와이드' }
     ];
@@ -1175,6 +1190,81 @@
           row.appendChild(b);
         });
       });
+    }
+
+    // ── 생성 기록 (최근 20장, IndexedDB) ──
+    const HISTORY_MAX = 20;
+    let generationHistory = [];
+    async function loadHistory() {
+      try {
+        const db = await openRecentDb();
+        await new Promise(res => {
+          const r = db.transaction('slots').objectStore('slots').get('history');
+          r.onsuccess = () => { generationHistory = Array.isArray(r.result) ? r.result : []; res(); };
+          r.onerror = () => res();
+        });
+      } catch {}
+      renderHistory();
+    }
+    async function persistHistory() {
+      try {
+        const db = await openRecentDb();
+        db.transaction('slots', 'readwrite').objectStore('slots').put(generationHistory, 'history');
+      } catch {}
+    }
+    function upsertHistory(draft) {
+      const rec = { ...draft, isUpscaling: false };
+      generationHistory = [rec, ...generationHistory.filter(h => h.id !== draft.id)].slice(0, HISTORY_MAX);
+      persistHistory();
+      renderHistory();
+    }
+    function renderHistory() {
+      const bar = $('historyBar');
+      if (!bar) return;
+      bar.style.display = generationHistory.length ? 'flex' : 'none';
+      $('historyTitle').textContent = '최근 생성 기록 (' + generationHistory.length + '/' + HISTORY_MAX + ') · 클릭하면 다시 열기 (업스케일·다운로드 가능)';
+      const strip = $('historyStrip');
+      strip.textContent = '';
+      generationHistory.forEach(h => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'history-thumb';
+        const a = getAngleById(h.cameraAngle);
+        b.title = (a ? a.label + ' · ' : '') + h.size + ' · ' + new Date(h.createdAt).toLocaleString('ko-KR');
+        const im = document.createElement('img'); im.src = h.url; im.alt = 'history';
+        const tg = document.createElement('span'); tg.className = 'h-tag'; tg.textContent = (h.isUpscaled ? '4K · ' : '') + (a ? a.label.split(' (')[0] : '기본');
+        b.appendChild(im); b.appendChild(tg);
+        b.onclick = () => {
+          if (state.isGenerating) return;
+          if (!state.drafts.some(d => d.id === h.id)) state.drafts.push({ ...h });
+          state.selectedDraftId = h.id;
+          state.compareMode = false;
+          renderStage();
+          showToast('생성 기록에서 이미지를 불러왔습니다.');
+        };
+        strip.appendChild(b);
+      });
+    }
+
+    // ── 화면 설정 기억 (비율 · 구도 · 사실감 · 텍스트 가이드) ──
+    const UI_SETTINGS_KEY = 'visionstudio_ui_settings_v1';
+    function saveUiSettings() {
+      try {
+        localStorage.setItem(UI_SETTINGS_KEY, JSON.stringify({
+          ratio: state.ratio, cameraAngles: state.cameraAngles, realism: state.realism, prompt: state.prompt
+        }));
+      } catch {}
+    }
+    function restoreUiSettings() {
+      try {
+        const v = JSON.parse(localStorage.getItem(UI_SETTINGS_KEY) || 'null');
+        if (!v) return;
+        if (RATIOS.some(r => r.value === v.ratio)) state.ratio = v.ratio;
+        if (Array.isArray(v.cameraAngles)) state.cameraAngles = v.cameraAngles.filter(id => getAngleById(id));
+        if (v.realism && typeof v.realism === 'object') state.realism = { ...state.realism, ...v.realism };
+        if (!REALISM_MODES.some(m => m.id === state.realism.mode)) state.realism.mode = 'iphone_14_pro_closeup';
+        if (typeof v.prompt === 'string') state.prompt = v.prompt;
+      } catch {}
     }
 
     function setSlotImage(slotNum, dataUrl) {
@@ -1539,19 +1629,16 @@
         : '24mm equivalent wide optical lens (48MP crisp sensor definition)';
 
       const modeMap = {
-        iphone_portrait: selectedAngleId === 'shallow_dof'
-          ? 'Authentic iPhone 14 Pro Portrait mode color science and organic optical bokeh depth separation.'
-          : 'Authentic iPhone 14 Pro Portrait mode look with gentle natural background depth roll-off.',
-        studio_editorial: 'High-end commercial 35mm editorial studio camera look with precision studio daylight and magazine-grade clarity.',
-        natural_snapshot: 'Authentic handheld natural-light lifestyle candid snapshot look with unposed documentary realism.',
-        iphone_14_pro_closeup: 'Shot on iPhone 14 Pro 48MP quad-pixel sensor with Apple Photonic Engine, uncompressed mobile photograph fidelity.'
+        iphone_14_pro_closeup: 'CAPTURE MEDIUM = UNEDITED SMARTPHONE PHOTO: shot on an iPhone 14 Pro main 48MP sensor, small-sensor look with DEEP depth of field (background mostly in focus, NO creamy bokeh), Apple Smart HDR tone mapping (lifted shadows, protected highlights), slightly cool neutral white balance, mild computational sharpening, faint luminance noise in shadow areas. Lighting is ONLY the existing indoor ambient/window light of the room — no studio strobes, no reflectors, no beauty light. No retouching, no color grading, straight-out-of-camera.',
+        studio_editorial: 'CAPTURE MEDIUM = PROFESSIONAL STUDIO FASHION EDITORIAL: full-frame mirrorless camera with prime lens, controlled STROBE lighting — large octabox/softbox key light at 45° camera-left, white fill reflector, separate rim/hair light from behind creating a bright edge outline on hair and shoulders, clean defined shadow shapes. Polished magazine color grading (rich contrast, clean whites, precise skin tones), tack-sharp from head to toe, zero noise, high-end retouch level that still keeps real skin pores.',
+        natural_snapshot: 'CAPTURE MEDIUM = 35mm FILM LIFESTYLE CANDID: warm golden-hour sunlight streaming through a window at a low side angle, visible sun flare/light spill and soft warm shadows, Kodak Portra 400 film color palette (warm skin, creamy highlights, slightly faded blacks), visible fine film grain, gentle handheld imperfection (slightly off-level, natural micro motion in hair or hands). The model is caught mid-moment (walking, laughing, adjusting hair or clothes), NOT posing stiffly toward the camera.'
       };
       const textureText = naturalSkinTexture
         ? 'Visible natural skin pores and fine micro-texture, individual hair strands, crisp fabric weave, zero AI beauty smoothing.'
         : 'Clean balanced photographic skin rendering with crisp hair strands and fabric weave.';
       const lightText = rawAmbientLighting
-        ? 'Apple Smart HDR natural ambient lighting, authentic skin tones, crisp natural eye catchlights.'
-        : 'Balanced softly diffused clean studio daylight.';
+        ? 'Authentic true-to-life skin tones and natural eye catchlights; lighting must stay consistent with the CAPTURE MEDIUM above.'
+        : 'Softer, more even and diffused version of the CAPTURE MEDIUM lighting.';
       const framingText = selectedAngleId
         ? selectedAngleId === 'face_macro_closeup'
           ? 'Strictly follow the Facial Close-Up Macro framing (head and upper shoulders focus).'
@@ -1562,7 +1649,10 @@
         ? 'Choose natural camera framing that showcases the posture and garments described in the User Text Guide.'
         : 'Balanced natural portrait composition.';
 
-      return [modeMap[mode] || modeMap.iphone_14_pro_closeup, 'Optics: ' + lensText + '.', framingText, textureText, lightText].join(' ');
+      const dofOverride = ['shallow_dof', 'face_macro_closeup'].includes(selectedAngleId)
+        ? 'EXCEPTION: the selected camera angle requires shallow depth of field — its lens/aperture and background blur override any deep-focus note above.'
+        : '';
+      return [modeMap[mode] || modeMap.iphone_14_pro_closeup, 'Optics: ' + lensText + '.', framingText, dofOverride, textureText, lightText].filter(Boolean).join(' ');
     }
 
     function buildPromptBundle({ angleId, variationIndex, baseDraftForUpscale }) {
@@ -1628,9 +1718,9 @@
       }
 
       const variations = [
-        'Lighting nuance: Clean balanced natural daylight with sharp facial focus.',
-        'Lighting nuance: Subtle warm ambient daylight with rich fabric texture depth.',
-        'Lighting nuance: Crisp true-to-life camera definition with authentic micro-contrast.'
+        'Micro-variation: subtle natural expression with relaxed eyes (lighting stays as specified above).',
+        'Micro-variation: slightly different hand/arm gesture and head tilt (lighting stays as specified above).',
+        'Micro-variation: a fresh natural moment with a gentle change in gaze direction (lighting stays as specified above).'
       ];
 
       const headerText = [
@@ -1958,6 +2048,8 @@
       const activeBg = state.customBackgroundImage || state.backgroundImage;
       const bgPreset = getBackgroundByUrl(activeBg);
       const { meta, model } = getActiveProviderInfo();
+      const failures = [];
+      saveUiSettings();
 
       try {
         for (let i = 0; i < angleQueue.length; i++) {
@@ -1973,12 +2065,17 @@
           if (i > 0) await new Promise(r => setTimeout(r, 1500));
 
           try {
-            const imgUrl = await invokeActiveAiModel({
-              angleId,
-              variationIndex: i,
-              size: '1K',
-              baseDraftForUpscale: null
-            });
+            let imgUrl;
+            try {
+              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: i, size: '1K', baseDraftForUpscale: null });
+            } catch (firstErr) {
+              const m = String(firstErr?.message || firstErr);
+              if (!/429|500|502|503|504|overload|rate|quota exceeded per minute|unavailable|timeout|temporar|이미지 데이터를 찾지/i.test(m)) throw firstErr;
+              state.progressMessage = (angleLabel || 'Draft #' + (i + 1)) + ' 일시 오류 → 4초 후 자동 재시도...';
+              renderStage();
+              await new Promise(r => setTimeout(r, 4000));
+              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: i, size: '1K', baseDraftForUpscale: null });
+            }
 
             const draft = {
               id: 'draft-' + (i + 1) + '-' + Date.now(),
@@ -1999,15 +2096,17 @@
             };
             state.drafts.push(draft);
             if (state.drafts.length === 1) state.selectedDraftId = draft.id;
+            upsertHistory(draft);
             renderStage();
           } catch (err) {
-            if (state.drafts.length === 0 && i === angleQueue.length - 1) throw err;
-            if (state.drafts.length > 0) {
-              showError(state.drafts.length + '/' + angleQueue.length + '장 생성 완료 후 중단: ' + (err.message || err));
-              break;
-            }
-            throw err;
+            failures.push((angleLabel || 'Draft #' + (i + 1)) + ': ' + (err.message || err));
+            const msg = String(err?.message || err);
+            if (/API 키|api key|401|403|invalid|CORS/i.test(msg)) throw err;
           }
+        }
+        if (failures.length) {
+          if (state.drafts.length === 0) throw new Error(failures[failures.length - 1]);
+          showError(state.drafts.length + '/' + angleQueue.length + '장 생성 완료 · 실패 ' + failures.length + '건 → ' + failures.join(' / '));
         }
       } catch (err) {
         showError(err.message || '이미지 생성 중 오류가 발생했습니다.');
@@ -2041,6 +2140,7 @@
         draft.size = '4K';
         draft.isUpscaled = true;
         state.compareMode = false;
+        upsertHistory(draft);
         showToast('4K 초고화질 업스케일이 완료되었습니다!');
       } catch (err) {
         showError('4K 업스케일 오류: ' + (err.message || err));
@@ -2569,10 +2669,20 @@
       $('saveAiConfigBtn').addEventListener('click', saveAiConfig);
       $('testConnectionBtn').addEventListener('click', testProviderConnection);
       window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAiModal(); });
+      window.addEventListener('beforeunload', saveUiSettings);
+      $('clearHistoryBtn').addEventListener('click', () => {
+        if (!confirm('최근 생성 기록 ' + generationHistory.length + '장을 모두 지울까요? (현재 화면의 드래프트는 유지됩니다)')) return;
+        generationHistory = [];
+        persistHistory();
+        renderHistory();
+      });
     }
 
     // Boot
+    restoreUiSettings();
+    if ($('promptInput')) $('promptInput').value = state.prompt;
     initEvents();
+    loadHistory();
     if (state.faceImage) recentImages[1] = [state.faceImage];
     loadRecentImages().then(() => { if (state.faceImage) { pushRecent(1, state.faceImage); renderRecentRows(); } });
     updateAiHeaderStatus();
