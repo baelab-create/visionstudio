@@ -1662,7 +1662,7 @@
         showToast('다운로드: ' + name);
       } catch (err) {
         window.open(draft.url, '_blank');
-        showError('자동 다운로드가 막혀 새 탭으로 열었습니다. 이미지에서 오른쪽 클릭 → "이미지를 다른 이름으로 저장"을 사용하세요. (' + (err.message || err) + ')');
+        showError('이 이미지는 AI 업체 서버 주소로만 받아져 브라우저 보안(CORS) 때문에 직접 저장할 수 없어 새 탭으로 열었습니다. 새 탭의 이미지에서 오른쪽 클릭 → "이미지를 다른 이름으로 저장"을 사용하세요. (업데이트 이후 새로 생성한 이미지는 바로 다운로드됩니다)');
       }
     }
     // 무압축(STORE) ZIP 생성 — 외부 라이브러리 없이 동작
@@ -2060,7 +2060,8 @@
       const prompt = bundle.flatPrompt.length > 7500 ? bundle.flatPrompt.slice(-7500) : bundle.flatPrompt;
       const build = (minimal) => {
         const body = { model, prompt };
-        if (!minimal) { body.n = 1; body.response_format = 'b64_json'; body.aspect_ratio = xaiRatio; }
+        body.response_format = 'b64_json';
+        if (!minimal) { body.n = 1; body.aspect_ratio = xaiRatio; }
         if (refs.length === 1) body.image = refs[0];
         else if (refs.length > 1) body.images = refs;
         return body;
@@ -2169,6 +2170,17 @@
       });
       uploadCache.set(key, job);
       return job;
+    }
+
+    // 원격 이미지 주소를 data URL로 바꿔 보관 (다운로드·기록 저장 안정화)
+    async function inlineRemoteImage(url) {
+      if (!url || url.startsWith('data:')) return url;
+      try {
+        const res = await fetch(url, { mode: 'cors' });
+        if (!res.ok) return url;
+        const blob = await res.blob();
+        return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(url); fr.readAsDataURL(blob); });
+      } catch { return url; }
     }
 
     async function invokeActiveAiModel({ angleId, variationIndex, size, baseDraftForUpscale }) {
@@ -2282,6 +2294,7 @@
               imgUrl = await invokeActiveAiModel({ angleId, variationIndex: i, size: '1K', baseDraftForUpscale: null });
             }
 
+            imgUrl = await inlineRemoteImage(imgUrl);
             const draft = {
               id: 'draft-' + (i + 1) + '-' + Date.now(),
               url: imgUrl,
@@ -2359,7 +2372,7 @@
           baseDraftForUpscale: draft.url
         });
         draft.originalUrl = draft.originalUrl || draft.url;
-        draft.url = upscaledUrl;
+        draft.url = await inlineRemoteImage(upscaledUrl);
         draft.size = '4K';
         draft.isUpscaled = true;
         state.compareMode = false;
