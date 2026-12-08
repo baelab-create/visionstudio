@@ -757,6 +757,9 @@
                 <h3 style="font-size:16px; font-weight:800;">선택된 드래프트 상세</h3>
                 <span id="inspectorStateBadge" class="badge badge-zinc">1K Draft</span>
               </div>
+              <a id="inspectorDownloadLink" class="btn btn-primary" style="width:100%; padding:13px; font-size:14px; font-weight:800; flex-direction:column; gap:2px;" href="#" download="image.png">
+                이미지 다운로드
+              </a>
               <div id="inspectorFacts" class="fact-sheet"></div>
 
               <div id="compareBox" style="display:none; align-items:center; justify-content:space-between; padding:10px 12px; border-radius:12px; background:var(--panel); border:1px solid var(--border); font-size:12px;">
@@ -771,9 +774,6 @@
                 <div id="upscaledNotice" class="badge badge-emerald" style="display:none; padding:9px 11px; font-size:11px; justify-content:flex-start;">
                   ✓ 4K 초고화질 업스케일이 완료되었습니다. 돋보기로 디테일을 확인하세요!
                 </div>
-                <a id="inspectorDownloadLink" class="btn" style="width:100%; padding:11px; font-size:12px;" href="#" download="image.png">
-                  고화질 이미지 다운로드
-                </a>
               </div>
             </div>
           </div>
@@ -2476,7 +2476,8 @@
         dlA.className = 'pill';
         dlA.style.background = 'rgba(0,0,0,0.82)';
         dlA.style.padding = '4px 8px';
-        dlA.textContent = '다운로드';
+        dlA.textContent = draft.isUpscaled ? '4K 다운로드' : '다운로드';
+        if (draft.isUpscaled) dlA.style.background = 'rgba(16,185,129,0.92)';
         dlA.onclick = (e) => { e.preventDefault(); e.stopPropagation(); downloadDraft(draft, i); };
         tr.appendChild(dlA);
         card.appendChild(tr);
@@ -2549,7 +2550,11 @@
       dlLink.href = "#";
       dlLink.download = fname;
       dlLink.title = '파일명: ' + fname;
-      dlLink.textContent = '고화질 이미지 다운로드 (' + draft.size + ') — ' + fname;
+      dlLink.textContent = '';
+      dlLink.className = 'btn ' + (draft.isUpscaled ? 'btn-emerald' : 'btn-primary');
+      const dlMain = document.createElement('span'); dlMain.textContent = draft.isUpscaled ? '⬇ 4K 고해상도 다운로드' : '⬇ 1K 이미지 다운로드';
+      const dlSub = document.createElement('span'); dlSub.style.fontSize = '10px'; dlSub.style.fontWeight = '500'; dlSub.style.opacity = '0.85'; dlSub.textContent = fname;
+      dlLink.appendChild(dlMain); dlLink.appendChild(dlSub);
       dlLink.onclick = (e) => { e.preventDefault(); downloadDraft(draft, idx); };
     }
 
