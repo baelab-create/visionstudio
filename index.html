@@ -1894,19 +1894,36 @@
     // Provider 5: xAI Grok Imagine (api.x.ai, OpenAI-style JSON)
     async function callXaiProvider({ apiKey, model, bundle, ratio }) {
       const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey };
-      const refs = bundle.labeledImages.slice(0, 5).map(item => ({ type: 'image_url', url: item.dataUrl }));
-      const base = { model, prompt: bundle.flatPrompt, n: 1, response_format: 'b64_json', aspect_ratio: ratio };
-      let url, payload;
-      if (refs.length > 0) {
-        url = 'https://api.x.ai/v1/images/edits';
-        payload = refs.length === 1 ? { ...base, image: refs[0] } : { ...base, images: refs };
-      } else {
-        url = 'https://api.x.ai/v1/images/generations';
-        payload = base;
+      // xAI 지원 비율에 4:5가 없음 → 가장 가까운 3:4로 대체
+      const XAI_RATIOS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '2:1', '1:2'];
+      const xaiRatio = XAI_RATIOS.includes(ratio) ? ratio : (ratio === '4:5' ? '3:4' : 'auto');
+      // 레퍼런스는 최대 3장 (얼굴 · 포즈 · 의상 우선, 업스케일 시 원본 드래프트 포함)
+      const imgs = bundle.labeledImages;
+      const picked = imgs.length <= 3 ? imgs : [imgs[0], ...imgs.slice(-2)];
+      const refs = picked.map(item => ({ type: 'image_url', url: item.dataUrl }));
+      const url = refs.length ? 'https://api.x.ai/v1/images/edits' : 'https://api.x.ai/v1/images/generations';
+      const prompt = bundle.flatPrompt.length > 7500 ? bundle.flatPrompt.slice(-7500) : bundle.flatPrompt;
+      const build = (minimal) => {
+        const body = { model, prompt };
+        if (!minimal) { body.n = 1; body.response_format = 'b64_json'; body.aspect_ratio = xaiRatio; }
+        if (refs.length === 1) body.image = refs[0];
+        else if (refs.length > 1) body.images = refs;
+        return body;
+      };
+      const send = async (minimal) => {
+        const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(build(minimal)) });
+        const text = await res.text();
+        let data = {}; try { data = JSON.parse(text); } catch {}
+        return { res, data, text };
+      };
+      let { res, data, text } = await send(false);
+      if (res.status === 422 || res.status === 400) ({ res, data, text } = await send(true));
+      if (!res.ok) {
+        const detail = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') ||
+          (Array.isArray(data?.detail) ? data.detail.map(d => (d.loc || []).join('.') + ': ' + d.msg).join(' / ') : data?.detail) ||
+          data?.message || text.slice(0, 300);
+        throw new Error('xAI Grok API 오류 (HTTP ' + res.status + ')' + (detail ? ': ' + detail : ''));
       }
-      const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error?.message || data?.error || ('xAI Grok API 오류 (HTTP ' + res.status + ')'));
       return extractImageFromOpenAICompatResponse(data);
     }
 
@@ -2102,6 +2119,10 @@
             failures.push((angleLabel || 'Draft #' + (i + 1)) + ': ' + (err.message || err));
             const msg = String(err?.message || err);
             if (/API 키|api key|401|403|invalid|CORS/i.test(msg)) throw err;
+            // 처음 두 장이 같은 이유로 실패하면 설정 문제로 보고 즉시 중단
+            if (state.drafts.length === 0 && failures.length === 2 && failures[0].split(': ').slice(1).join(': ') === failures[1].split(': ').slice(1).join(': ')) {
+              throw new Error('같은 오류가 반복되어 생성을 중단했습니다 → ' + msg);
+            }
           }
         }
         if (failures.length) {
