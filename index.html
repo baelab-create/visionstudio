@@ -559,6 +559,22 @@
             <div style="font-size:10px; color:var(--muted); margin-top:3px;">Ctrl+V 붙여넣기 / 드래그 &amp; 드롭 지원</div>
           </div>
           <input type="file" id="fileInput3" accept="image/*" style="display:none;" />
+          <div id="hosieryBox" style="margin-top:8px; padding:8px 9px; border:1px solid var(--border); border-radius:9px; background:var(--panel-2); display:flex; flex-direction:column; gap:6px;">
+            <label class="checkbox-row" style="font-weight:700;">
+              <input type="checkbox" id="hosieryToggle" />
+              <span>검은 스타킹 디테일 강화 (질감 · 데니어 · 발끝 보강부)</span>
+            </label>
+            <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted);">
+              <span>두께(데니어)</span>
+              <select id="hosieryDenier" class="input" style="padding:4px 6px; font-size:11px; flex:1;">
+                <option value="auto">레퍼런스 그대로 (자동)</option>
+                <option value="15">15D 시스루 (피부 많이 비침)</option>
+                <option value="30">30D 반투명 (기본 오피스)</option>
+                <option value="50">50D 세미 불투명</option>
+                <option value="80">80D 이상 불투명</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <!-- Slot 4: Background Presets + Custom -->
@@ -992,6 +1008,7 @@
       backgroundImage: EMBEDDED_STUDIO_DATA.backgrounds[0]?.url || null,
       customBackgroundImage: null,
       cameraAngles: [],
+      hosiery: { enabled: false, denier: 'auto' },
       ratio: '4:5',
       prompt: '한국 20대 여성 모델, 자연스러운 미소, 세련된 포트레이트',
       realism: {
@@ -1254,7 +1271,7 @@
     function saveUiSettings() {
       try {
         localStorage.setItem(UI_SETTINGS_KEY, JSON.stringify({
-          ratio: state.ratio, cameraAngles: state.cameraAngles, realism: state.realism, prompt: state.prompt
+          ratio: state.ratio, cameraAngles: state.cameraAngles, realism: state.realism, prompt: state.prompt, hosiery: state.hosiery
         }));
       } catch {}
     }
@@ -1267,7 +1284,29 @@
         if (v.realism && typeof v.realism === 'object') state.realism = { ...state.realism, ...v.realism };
         if (!REALISM_MODES.some(m => m.id === state.realism.mode)) state.realism.mode = 'iphone_14_pro_closeup';
         if (typeof v.prompt === 'string') state.prompt = v.prompt;
+        if (v.hosiery && typeof v.hosiery === 'object') state.hosiery = { enabled: !!v.hosiery.enabled, denier: v.hosiery.denier || 'auto' };
       } catch {}
+    }
+
+    // ── 검은 스타킹 디테일 지침 ──
+    function buildHosieryDirective() {
+      if (!state.hosiery || !state.hosiery.enabled) return '';
+      const den = state.hosiery.denier;
+      const denText = den === 'auto'
+        ? 'Match the EXACT denier/sheerness of the outfit reference: judge how much skin tone shows through on the shins, knees and thighs in the reference and reproduce that same transparency level.'
+        : ({ '15': '15 denier ultra-sheer black: skin tone clearly visible through the nylon everywhere, very light smoky-gray tint on the legs, only the edges/contours look darker.',
+             '30': '30 denier semi-sheer black: noticeable skin show-through on the front of the shins, knees and kneecaps, darker black along the leg contours and sides.',
+             '50': '50 denier semi-opaque black: mostly black with only a faint skin glow where the nylon stretches most (kneecaps, tops of the toes, front of the shins).',
+             '80': '80+ denier opaque black: solid matte black with almost no skin show-through, only a very subtle lighter sheen on the stretched kneecap.' })[den] || '';
+      return [
+        'BLACK SHEER HOSIERY / PANTYHOSE FIDELITY (CRITICAL, garment-accuracy only):',
+        '(a) Denier & transparency: ' + denText,
+        '(b) Stretch-dependent transparency gradient: where the nylon stretches (kneecaps, front of the shins, tops of the feet, bent joints) it becomes lighter and more transparent; where it bunches or wraps around the sides it is darker and denser. Render this gradient physically, NOT as flat black paint and NOT as glossy latex.',
+        '(c) Surface: fine micro-knit nylon texture visible in close/sharp areas, soft low-to-medium satin sheen with a narrow specular highlight running along the shin/calf and the top of the foot; matte otherwise. No shiny wet-look, no fishnet, no pattern unless the reference shows it.',
+        '(d) Toe and foot detail: reproduce the REINFORCED TOE exactly as in the reference — a darker, denser, more opaque toe box covering the toes with a visible horizontal toe seam line across the top of the toes, the individual toe shapes softly visible through the nylon, the sole and heel following the reference (reinforced darker heel only if the reference shows it). The feet are in stockings only, no shoes unless the reference shows shoes.',
+        '(e) Fit: tight second-skin fit with natural micro-wrinkles only at the ankles and the bend of the knees/insteps; no sagging, no runs/ladders, no snags unless shown in the reference.',
+        '(f) Waistband/top edge and how far up the hosiery goes must follow the reference (pantyhose vs. thigh-high); never invent lace tops or garters.'
+      ].join(' ');
     }
 
     function setSlotImage(slotNum, dataUrl) {
@@ -1649,6 +1688,24 @@
       end.setUint32(12, cSize, true); end.setUint32(16, offset, true);
       return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
     }
+    async function downloadAllIndividually() {
+      const btn = $('downloadAllBtn');
+      const prev = btn.textContent; btn.disabled = true;
+      const failed = [];
+      for (let i = 0; i < state.drafts.length; i++) {
+        const d = state.drafts[i];
+        btn.textContent = '다운로드 중 ' + (i + 1) + '/' + state.drafts.length + '...';
+        try {
+          const blob = await urlToBlob(d.url);
+          saveBlob(blob, buildDownloadFilename(d, i).replace(/\.[a-z]+$/, '.' + extFromType(blob.type || 'image/png')));
+        } catch { failed.push('#' + (i + 1)); }
+        await new Promise(r => setTimeout(r, 700));
+      }
+      btn.disabled = false; btn.textContent = prev;
+      showToast((state.drafts.length - failed.length) + '장을 개별 파일로 저장했습니다. (크롬이 "여러 파일 다운로드"를 물으면 허용해 주세요)');
+      if (failed.length) showError(failed.join(', ') + ' 이미지는 원격 접근이 막혀 저장하지 못했습니다. 해당 카드의 [다운로드]로 따로 저장해 주세요.');
+    }
+
     async function downloadAllAsZip() {
       const btn = $('downloadAllBtn');
       const prev = btn.textContent; btn.disabled = true; btn.textContent = 'ZIP 만드는 중...';
@@ -1834,6 +1891,7 @@
         outfitRef
           ? '4. Attire (STRICT): Match exact garments and styling of ' + outfitRef + '. WARDROBE FIDELITY: reproduce ONLY the clothing items that are actually visible in the outfit source — never add items it does not show (no shoes/heels/sandals, socks, jewelry, bags, belts, hats, outerwear or extra layers). Footwear state must match exactly: barefoot stays barefoot, stocking feet stay in stockings without shoes. Keep exact colors, sheerness, lace/pattern, length and fit. If the camera angle shows body parts that the outfit photo does not show, continue the SAME garments naturally and add nothing new.'
           : (hasTextGuide ? '4. Attire (FROM USER TEXT GUIDE): Dress the model in the exact outfit described in "' + trimmedPrompt + '".' : ''),
+        buildHosieryDirective() ? '4-1. ' + buildHosieryDirective() : '',
         bgRef ? '5. Environment: Integrate naturally inside ' + bgRef + ' studio setting and furniture.' : '',
         hasTextGuide ? '6. User Text Guide: ' + trimmedPrompt : '',
         '7. Camera & Realism Specs: ' + realismPrompt,
@@ -2324,7 +2382,7 @@
 
       const dlAll = $('downloadAllBtn');
       dlAll.style.display = state.drafts.length > 1 ? 'inline-flex' : 'none';
-      dlAll.textContent = '전체 ZIP 다운로드 (' + state.drafts.length + '장)';
+      dlAll.textContent = '전체 다운로드 (' + state.drafts.length + '장)';
 
       const grid = $('draftsGrid');
       grid.className = 'drafts-grid' + (slotCount === 1 ? ' cols-1' : slotCount === 2 ? ' cols-2' : '');
@@ -2783,7 +2841,7 @@
         else handleGenerate(1);
       });
 
-      $('downloadAllBtn').addEventListener('click', downloadAllAsZip);
+      $('downloadAllBtn').addEventListener('click', downloadAllIndividually);
 
       $('upscaleBtn').addEventListener('click', handleUpscaleSelected);
       $('compareToggleBtn').addEventListener('click', () => {
@@ -2819,6 +2877,17 @@
       $('testConnectionBtn').addEventListener('click', testProviderConnection);
       window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAiModal(); });
       window.addEventListener('beforeunload', saveUiSettings);
+      const syncHosieryUi = () => {
+        $('hosieryToggle').checked = state.hosiery.enabled;
+        $('hosieryDenier').value = state.hosiery.denier;
+        $('hosieryDenier').disabled = !state.hosiery.enabled;
+        $('hosieryBox').style.borderColor = state.hosiery.enabled ? 'rgba(99,102,241,0.55)' : 'var(--border)';
+      };
+      $('hosieryToggle').addEventListener('click', (e) => e.stopPropagation());
+      $('hosieryDenier').addEventListener('click', (e) => e.stopPropagation());
+      $('hosieryToggle').addEventListener('change', (e) => { state.hosiery.enabled = e.target.checked; syncHosieryUi(); saveUiSettings(); });
+      $('hosieryDenier').addEventListener('change', (e) => { state.hosiery.denier = e.target.value; saveUiSettings(); });
+      syncHosieryUi();
       $('clearHistoryBtn').addEventListener('click', () => {
         if (!confirm('최근 생성 기록 ' + generationHistory.length + '장을 모두 지울까요? (현재 화면의 드래프트는 유지됩니다)')) return;
         generationHistory = [];
