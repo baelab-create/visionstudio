@@ -586,10 +586,13 @@
           <div class="section-head">
             <div class="section-title">
               <span>구도 · 카메라 앵글 선택</span>
-              <span class="badge badge-zinc">중복 선택</span>
+              <span class="badge badge-zinc" style="white-space:nowrap;">중복 선택</span>
             </div>
-            <button type="button" id="clearAnglesBtn" class="badge" style="display:none; cursor:pointer;"></button>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" id="selectAllAnglesBtn" class="mini-btn" style="white-space:nowrap;">전체 선택</button>
+              <button type="button" id="clearAnglesBtn" class="badge" style="display:none; cursor:pointer; white-space:nowrap;"></button>
             <span id="defaultAngleHint" style="font-size:10px; color:var(--dim);">기본 (포즈 구도 유지)</span>
+            </div>
           </div>
           <div id="angleOrderBar" class="order-bar" style="display:none;"></div>
           <div id="angleGroupsContainer" style="display:flex; flex-direction:column; gap:10px;"></div>
@@ -1391,10 +1394,13 @@
       const clearBtn = $('clearAnglesBtn');
       const hint = $('defaultAngleHint');
       const orderBar = $('angleOrderBar');
+      const allSel = count === ALL_ANGLES.length;
+      $('selectAllAnglesBtn').style.display = allSel ? 'none' : 'inline-flex';
+      $('selectAllAnglesBtn').textContent = '전체 선택';
 
       if (count > 0) {
         clearBtn.style.display = 'inline-flex';
-        clearBtn.textContent = count + '개 선택 (총 ' + count + '장) · 전체 해제';
+        clearBtn.textContent = count + '개 선택 · 전체 해제';
         hint.style.display = 'none';
         orderBar.style.display = 'flex';
         orderBar.textContent = '';
@@ -2618,6 +2624,11 @@
         renderBackgrounds();
       });
 
+      $('selectAllAnglesBtn').addEventListener('click', () => {
+        state.cameraAngles = state.cameraAngles.length === ALL_ANGLES.length ? [] : ALL_ANGLES.map(a => a.id);
+        renderAngles();
+        renderGenerateButtons();
+      });
       $('clearAnglesBtn').addEventListener('click', () => {
         state.cameraAngles = [];
         renderAngles();
