@@ -569,7 +569,7 @@
               <button type="button" class="choice-btn center" data-hosiery-color="white">화이트</button>
               <button type="button" class="choice-btn center" data-hosiery-color="nude">살색</button>
             </div>
-            <div style="font-size:10px; color:var(--muted);">켜면 모든 생성에 적용: 다리 전체로 피부가 뚜렷하게 비치는 15D · 질감 · 발끝 보강부 디테일</div>
+            <div style="font-size:10px; color:var(--muted);">켜면 모든 생성에 적용: 다리 전체로 피부가 뚜렷하게 비치는 15D · 고운 나일론 질감(광택 없음, 무광) · 발끝 보강부 디테일</div>
           </div>
         </div>
 
@@ -1298,7 +1298,7 @@
         toe: 'a denser, more opaque bright-white toe box' },
       nude: { ko: '살색', en: 'NUDE / SKIN-TONE (natural beige matched to the model\'s skin)',
         veil: 'the model\'s own skin with a barely-there, even-toned nylon film — legs look smoothly perfected but clearly still skin',
-        edge: 'ONLY the outer contours show a slightly deeper beige tint and a soft nylon sheen that reveals the stockings are worn',
+        edge: 'ONLY the outer contours show a slightly deeper beige tint and a visible fine matte knit texture that reveals the stockings are worn (no shine)',
         toe: 'a slightly darker beige, denser toe box' }
     };
     function buildHosieryDirective() {
@@ -1308,7 +1308,7 @@
         'MANDATORY HOSIERY — 15D ULTRA-SHEER ' + c.en + ' PANTYHOSE (CRITICAL, garment-accuracy only):',
         '(a) Denier & transparency: ALWAYS 15 denier ULTRA-SHEER ' + c.en + ' pantyhose on both legs, REGARDLESS of the hosiery shown in any reference image (if a reference shows a different color, thicker/opaque or no hosiery, replace it with 15D sheer ' + c.en + '; keep every other garment as referenced). The skin is CLEARLY visible through the nylon over the whole leg — thighs, knees, shins and the tops of the feet read as ' + c.veil + '; ' + c.edge + '. NEVER render opaque, thick or solid-colored tights.',
         '(b) Stretch-dependent transparency gradient: where the nylon stretches (kneecaps, front of the shins, tops of the feet, bent joints) it becomes even more transparent; where it bunches or wraps around the sides it looks denser. Render this gradient physically, NOT as flat paint and NOT as glossy latex.',
-        '(c) Surface: fine micro-knit nylon texture visible in close/sharp areas, soft low-to-medium satin sheen with a narrow specular highlight running along the shin/calf and the top of the foot; matte otherwise. No wet-look shine, no fishnet, no pattern.',
+        '(c) Surface: FULLY MATTE fine-knit nylon — the delicate micro-knit mesh texture must be clearly visible across the legs and feet (especially in sharp/close areas), like a fine soft fabric. ABSOLUTELY NO sheen, NO gloss, NO satin shine, NO specular highlight streaks on shins, calves, knees or feet; no wet-look, no shimmer, no fishnet, no pattern. Light falls on it softly and diffusely.',
         '(d) Toe and foot detail: a REINFORCED TOE — ' + c.toe + ' covering the toes with a visible horizontal toe seam line across the top of the toes, the individual toe shapes softly visible through the nylon; follow the reference for heel reinforcement. The feet are in stockings only, no shoes unless the reference shows shoes.',
         '(e) Fit: tight second-skin fit with natural micro-wrinkles only at the ankles and the bend of the knees/insteps; no sagging, no runs/ladders, no snags.',
         '(f) Waistband/top edge and how far up the hosiery goes must follow the reference (pantyhose vs. thigh-high); never invent lace tops or garters.'
