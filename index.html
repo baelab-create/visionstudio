@@ -1586,7 +1586,88 @@
 
     // Exact filename format: 날짜-시간-순번-화질-구도(선택)-사실묘사기능(선택)-렌즈화각(선택).png
     function sanitizeSeg(str) {
-      return String(str || '').trim().replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '_').replace(/_+/g, '_');
+      return String(str || '').trim().replace(/[\\/:*?"<>|()°·,]/g, '').replace(/\s+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+    }
+
+    // ── 다운로드: data URL/원격 URL → Blob 변환 후 저장 (대용량·교차출처 대응) ──
+    async function urlToBlob(url) {
+      if (url.startsWith('data:')) {
+        const res = await fetch(url);
+        return await res.blob();
+      }
+      const res = await fetch(url, { mode: 'cors' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.blob();
+    }
+    function extFromType(type) {
+      return type.includes('jpeg') || type.includes('jpg') ? 'jpg' : type.includes('webp') ? 'webp' : 'png';
+    }
+    function saveBlob(blob, filename) {
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = href; a.download = filename; a.style.display = 'none';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 60000);
+    }
+    async function downloadDraft(draft, idx) {
+      try {
+        const blob = await urlToBlob(draft.url);
+        const name = buildDownloadFilename(draft, idx).replace(/\.[a-z]+$/, '.' + extFromType(blob.type || 'image/png'));
+        saveBlob(blob, name);
+        showToast('다운로드: ' + name);
+      } catch (err) {
+        window.open(draft.url, '_blank');
+        showError('자동 다운로드가 막혀 새 탭으로 열었습니다. 이미지에서 오른쪽 클릭 → "이미지를 다른 이름으로 저장"을 사용하세요. (' + (err.message || err) + ')');
+      }
+    }
+    // 무압축(STORE) ZIP 생성 — 외부 라이브러리 없이 동작
+    const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+    function crc32(buf) { let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+    function buildZip(files) {
+      const enc = new TextEncoder(); const parts = []; const central = []; let offset = 0;
+      const now = new Date();
+      const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+      const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+      files.forEach(f => {
+        const name = enc.encode(f.name); const data = f.data; const crc = crc32(data);
+        const lh = new DataView(new ArrayBuffer(30));
+        lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+        lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+        lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+        parts.push(new Uint8Array(lh.buffer), name, data);
+        const ch = new DataView(new ArrayBuffer(46));
+        ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+        ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true);
+        ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+        ch.setUint32(42, offset, true);
+        central.push(new Uint8Array(ch.buffer), name);
+        offset += 30 + name.length + data.length;
+      });
+      const cSize = central.reduce((a, b) => a + b.length, 0);
+      const end = new DataView(new ArrayBuffer(22));
+      end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+      end.setUint32(12, cSize, true); end.setUint32(16, offset, true);
+      return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+    }
+    async function downloadAllAsZip() {
+      const btn = $('downloadAllBtn');
+      const prev = btn.textContent; btn.disabled = true; btn.textContent = 'ZIP 만드는 중...';
+      const files = []; const failed = [];
+      for (let i = 0; i < state.drafts.length; i++) {
+        const d = state.drafts[i];
+        try {
+          const blob = await urlToBlob(d.url);
+          const name = buildDownloadFilename(d, i).replace(/\.[a-z]+$/, '.' + extFromType(blob.type || 'image/png'));
+          files.push({ name, data: new Uint8Array(await blob.arrayBuffer()) });
+        } catch { failed.push('#' + (i + 1)); }
+      }
+      btn.disabled = false; btn.textContent = prev;
+      if (!files.length) { showError('다운로드할 수 있는 이미지가 없습니다. (원격 이미지 접근 차단)'); return; }
+      const d = new Date(); const p2 = n => String(n).padStart(2, '0');
+      const zipName = 'VisionStudio_' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '_' + p2(d.getHours()) + p2(d.getMinutes()) + '_' + files.length + 'images.zip';
+      saveBlob(buildZip(files), zipName);
+      showToast(files.length + '장을 ZIP 파일 1개로 저장했습니다.');
+      if (failed.length) showError(failed.join(', ') + ' 이미지는 원격 접근이 막혀 ZIP에서 제외되었습니다. 해당 카드의 [다운로드]로 따로 저장해 주세요.');
     }
 
     function buildDownloadFilename(draft, orderIdx) {
@@ -1599,11 +1680,11 @@
       const segs = [dateStr, timeStr, seqStr, sizeStr];
 
       const angleObj = getAngleById(draft.cameraAngle);
-      if (angleObj) segs.push(sanitizeSeg(angleObj.label));
+      if (angleObj) segs.push(sanitizeSeg(angleObj.id));
 
       if (draft.realismEnabled && draft.realismMode) {
         const rm = REALISM_MODES.find(m => m.id === draft.realismMode);
-        if (rm && rm.fileLabel) segs.push(sanitizeSeg(rm.fileLabel));
+        if (rm) segs.push(sanitizeSeg({ iphone_14_pro_closeup: 'iphone_raw', studio_editorial: 'studio', natural_snapshot: 'film_snap' }[rm.id] || rm.id));
         if (draft.lensFocalLength) segs.push(sanitizeSeg(draft.lensFocalLength));
       }
 
@@ -2243,7 +2324,7 @@
 
       const dlAll = $('downloadAllBtn');
       dlAll.style.display = state.drafts.length > 1 ? 'inline-flex' : 'none';
-      dlAll.textContent = '전체 다운로드 (' + state.drafts.length + '장)';
+      dlAll.textContent = '전체 ZIP 다운로드 (' + state.drafts.length + '장)';
 
       const grid = $('draftsGrid');
       grid.className = 'drafts-grid' + (slotCount === 1 ? ' cols-1' : slotCount === 2 ? ' cols-2' : '');
@@ -2305,14 +2386,14 @@
         tr.className = 'draft-top-right';
         const dlA = document.createElement('a');
         const fname = buildDownloadFilename(draft, i);
-        dlA.href = draft.url;
+        dlA.href = "#";
         dlA.download = fname;
         dlA.title = '파일명: ' + fname;
         dlA.className = 'pill';
         dlA.style.background = 'rgba(0,0,0,0.82)';
         dlA.style.padding = '4px 8px';
         dlA.textContent = '다운로드';
-        dlA.onclick = (e) => e.stopPropagation();
+        dlA.onclick = (e) => { e.preventDefault(); e.stopPropagation(); downloadDraft(draft, i); };
         tr.appendChild(dlA);
         card.appendChild(tr);
 
@@ -2381,10 +2462,11 @@
 
       const fname = buildDownloadFilename(draft, idx);
       const dlLink = $('inspectorDownloadLink');
-      dlLink.href = draft.url;
+      dlLink.href = "#";
       dlLink.download = fname;
       dlLink.title = '파일명: ' + fname;
       dlLink.textContent = '고화질 이미지 다운로드 (' + draft.size + ') — ' + fname;
+      dlLink.onclick = (e) => { e.preventDefault(); downloadDraft(draft, idx); };
     }
 
     // Multi-AI Modal Logic
@@ -2701,18 +2783,7 @@
         else handleGenerate(1);
       });
 
-      $('downloadAllBtn').addEventListener('click', () => {
-        state.drafts.forEach((d, idx) => {
-          setTimeout(() => {
-            const a = document.createElement('a');
-            a.href = d.url;
-            a.download = buildDownloadFilename(d, idx);
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-          }, idx * 250);
-        });
-      });
+      $('downloadAllBtn').addEventListener('click', downloadAllAsZip);
 
       $('upscaleBtn').addEventListener('click', handleUpscaleSelected);
       $('compareToggleBtn').addEventListener('click', () => {
