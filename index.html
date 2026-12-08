@@ -2000,6 +2000,32 @@
       throw new Error('응답에서 이미지 데이터를 찾지 못했습니다. 선택한 모델이 이미지 생성을 지원하는지 확인해 주세요.');
     }
 
+    // 업로드 용량 축소: 긴 변 제한 + JPEG 변환, 결과 캐시
+    const uploadCache = new Map();
+    function shrinkForUpload(dataUrl, maxDim, quality) {
+      if (!dataUrl || !dataUrl.startsWith('data:image')) return Promise.resolve(dataUrl);
+      const key = maxDim + '|' + quality + '|' + dataUrl.length + '|' + dataUrl.slice(-64);
+      if (uploadCache.has(key)) return uploadCache.get(key);
+      const job = new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            let w = img.naturalWidth, h = img.naturalHeight;
+            const scale = Math.min(1, maxDim / Math.max(w, h));
+            w = Math.max(1, Math.round(w * scale)); h = Math.max(1, Math.round(h * scale));
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+            const out = c.toDataURL('image/jpeg', quality);
+            resolve(out.length < dataUrl.length ? out : dataUrl);
+          } catch { resolve(dataUrl); }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+      uploadCache.set(key, job);
+      return job;
+    }
+
     async function invokeActiveAiModel({ angleId, variationIndex, size, baseDraftForUpscale }) {
       const { pid, cfg, model, hasKey } = getActiveProviderInfo();
       if (!hasKey && pid !== 'custom') {
@@ -2007,6 +2033,12 @@
         throw new Error('먼저 [AI 모델 · API 연결 설정]에서 API 키를 입력해 주세요.');
       }
       const bundle = buildPromptBundle({ angleId, variationIndex, baseDraftForUpscale });
+      // 전송용 레퍼런스 경량화 (업스케일 원본 드래프트는 제외)
+      bundle.labeledImages = await Promise.all(bundle.labeledImages.map(async item => {
+        if (item.dataUrl === baseDraftForUpscale) return item;
+        const isFace = item.dataUrl === state.faceImage;
+        return { ...item, dataUrl: await shrinkForUpload(item.dataUrl, isFace ? 1280 : 1024, isFace ? 0.92 : 0.88) };
+      }));
       try {
         if (pid === 'gemini') {
           return await callGeminiProvider({ apiKey: cfg.apiKey.trim(), model, bundle, ratio: state.ratio, size });
@@ -2078,18 +2110,19 @@
       const failures = [];
       saveUiSettings();
 
-      try {
-        for (let i = 0; i < angleQueue.length; i++) {
+      const CONCURRENCY = Math.min(3, angleQueue.length);
+      let nextIdx = 0, doneCount = 0, abortErr = null;
+      const runOne = async (i) => {
           const angleId = angleQueue[i];
           const angleLabel = getAngleById(angleId)?.label;
-          state.progressCurrent = i + 1;
+          if (abortErr) return;
           state.progressMessage = angleQueue.length === 1
             ? (angleLabel ? angleLabel + ' (1K) 생성 중...' : model + '로 1K 이미지 생성 중...')
-            : (angleLabel ? (i + 1) + '/' + angleQueue.length + ' · ' + angleLabel + ' 생성 중...' : 'Draft #' + (i + 1) + '/' + angleQueue.length + ' 생성 중...');
+            : '동시 ' + CONCURRENCY + '장씩 병렬 생성 중 · 완료 ' + doneCount + '/' + angleQueue.length;
           renderStage();
           renderGenerateButtons();
 
-          if (i > 0) await new Promise(r => setTimeout(r, 1500));
+          if (i > 0 && i < CONCURRENCY) await new Promise(r => setTimeout(r, 400 * i));
 
           try {
             let imgUrl;
@@ -2121,20 +2154,27 @@
               providerLabel: meta.shortName + ' (' + model + ')',
               createdAt: Date.now()
             };
+            draft.planIdx = i;
             state.drafts.push(draft);
-            if (state.drafts.length === 1) state.selectedDraftId = draft.id;
+            state.drafts.sort((a, b) => (a.planIdx ?? 0) - (b.planIdx ?? 0));
+            if (!state.selectedDraftId) state.selectedDraftId = draft.id;
+            doneCount++; state.progressCurrent = doneCount;
             upsertHistory(draft);
             renderStage();
           } catch (err) {
             failures.push((angleLabel || 'Draft #' + (i + 1)) + ': ' + (err.message || err));
             const msg = String(err?.message || err);
-            if (/API 키|api key|401|403|invalid|CORS/i.test(msg)) throw err;
+            if (/API 키|api key|401|403|invalid|CORS/i.test(msg)) { abortErr = abortErr || err; return; }
             // 처음 두 장이 같은 이유로 실패하면 설정 문제로 보고 즉시 중단
             if (state.drafts.length === 0 && failures.length === 2 && failures[0].split(': ').slice(1).join(': ') === failures[1].split(': ').slice(1).join(': ')) {
-              throw new Error('같은 오류가 반복되어 생성을 중단했습니다 → ' + msg);
+              abortErr = abortErr || new Error('같은 오류가 반복되어 생성을 중단했습니다 → ' + msg);
             }
           }
-        }
+      };
+      try {
+        const worker = async () => { while (!abortErr && nextIdx < angleQueue.length) await runOne(nextIdx++); };
+        await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+        if (abortErr) throw abortErr;
         if (failures.length) {
           if (state.drafts.length === 0) throw new Error(failures[failures.length - 1]);
           showError(state.drafts.length + '/' + angleQueue.length + '장 생성 완료 · 실패 ' + failures.length + '건 → ' + failures.join(' / '));
@@ -2217,7 +2257,9 @@
           if (state.isGenerating) {
             const sp = document.createElement('div'); sp.className = 'spinner'; ph.appendChild(sp);
             const t = document.createElement('div'); t.style.fontSize = '12px'; t.textContent = 'Draft #' + (i + 1) + ' 생성 대기 중...'; ph.appendChild(t);
-            const planned = getAngleById(state.plannedAngles[i]);
+            const doneIdx = new Set(state.drafts.map(d => d.planIdx));
+            const pending = state.plannedAngles.map((a, k) => k).filter(k => !doneIdx.has(k));
+            const planned = getAngleById(state.plannedAngles[pending[i - state.drafts.length] ?? i]);
             if (planned) {
               const b = document.createElement('span'); b.className = 'badge'; b.textContent = planned.label; ph.appendChild(b);
             }
