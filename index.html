@@ -559,21 +559,9 @@
             <div style="font-size:10px; color:var(--muted); margin-top:3px;">Ctrl+V 붙여넣기 / 드래그 &amp; 드롭 지원</div>
           </div>
           <input type="file" id="fileInput3" accept="image/*" style="display:none;" />
-          <div id="hosieryBox" style="margin-top:8px; padding:8px 9px; border:1px solid var(--border); border-radius:9px; background:var(--panel-2); display:flex; flex-direction:column; gap:6px;">
-            <label class="checkbox-row" style="font-weight:700;">
-              <input type="checkbox" id="hosieryToggle" />
-              <span>검은 스타킹 디테일 강화 (질감 · 데니어 · 발끝 보강부)</span>
-            </label>
-            <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted);">
-              <span>두께(데니어)</span>
-              <select id="hosieryDenier" class="input" style="padding:4px 6px; font-size:11px; flex:1;">
-                <option value="auto">레퍼런스 그대로 (자동)</option>
-                <option value="15">15D 시스루 (피부 많이 비침)</option>
-                <option value="30">30D 반투명 (기본 오피스)</option>
-                <option value="50">50D 세미 불투명</option>
-                <option value="80">80D 이상 불투명</option>
-              </select>
-            </div>
+          <div id="hosieryBox" style="margin-top:8px; padding:8px 9px; border:1px solid rgba(99,102,241,0.55); border-radius:9px; background:var(--panel-2); font-size:11px; line-height:1.5;">
+            <b style="color:#c7d2fe;">스타킹 고정: 15D 시스루 블랙</b><br>
+            <span style="color:var(--muted);">모든 생성에 항상 적용 · 다리 전체로 피부가 뚜렷하게 비치고 윤곽만 진하게 · 발끝 보강부 디테일</span>
           </div>
         </div>
 
@@ -1008,7 +996,7 @@
       backgroundImage: EMBEDDED_STUDIO_DATA.backgrounds[0]?.url || null,
       customBackgroundImage: null,
       cameraAngles: [],
-      hosiery: { enabled: false, denier: 'auto' },
+      hosiery: { enabled: true, denier: '15' },
       ratio: '4:5',
       prompt: '한국 20대 여성 모델, 자연스러운 미소, 세련된 포트레이트',
       realism: {
@@ -1284,22 +1272,22 @@
         if (v.realism && typeof v.realism === 'object') state.realism = { ...state.realism, ...v.realism };
         if (!REALISM_MODES.some(m => m.id === state.realism.mode)) state.realism.mode = 'iphone_14_pro_closeup';
         if (typeof v.prompt === 'string') state.prompt = v.prompt;
-        if (v.hosiery && typeof v.hosiery === 'object') state.hosiery = { enabled: !!v.hosiery.enabled, denier: v.hosiery.denier || 'auto' };
+
       } catch {}
     }
 
     // ── 검은 스타킹 디테일 지침 ──
     function buildHosieryDirective() {
-      if (!state.hosiery || !state.hosiery.enabled) return '';
-      const den = state.hosiery.denier;
+      // 사용자 지정: 항상 15D 시스루 블랙 스타킹으로 생성
+      const den = '15';
       const denText = den === 'auto'
         ? 'Match the EXACT denier/sheerness of the outfit reference: judge how much skin tone shows through on the shins, knees and thighs in the reference and reproduce that same transparency level.'
-        : ({ '15': '15 denier ultra-sheer black: skin tone clearly visible through the nylon everywhere, very light smoky-gray tint on the legs, only the edges/contours look darker.',
+        : ({ '15': 'ALWAYS 15 denier ULTRA-SHEER BLACK pantyhose on both legs, REGARDLESS of the hosiery shown in any reference image (if a reference shows thicker/opaque or no hosiery, replace it with 15D sheer black; keep every other garment as referenced). The skin tone is CLEARLY visible through the nylon over the whole leg — thighs, knees, shins and the tops of the feet read as skin seen through a light smoky-black veil; ONLY the outer edges/contours of the legs, where the nylon is seen at a grazing angle, appear distinctly darker black. NEVER render opaque, matte-solid or thick black tights.',
              '30': '30 denier semi-sheer black: noticeable skin show-through on the front of the shins, knees and kneecaps, darker black along the leg contours and sides.',
              '50': '50 denier semi-opaque black: mostly black with only a faint skin glow where the nylon stretches most (kneecaps, tops of the toes, front of the shins).',
              '80': '80+ denier opaque black: solid matte black with almost no skin show-through, only a very subtle lighter sheen on the stretched kneecap.' })[den] || '';
       return [
-        'BLACK SHEER HOSIERY / PANTYHOSE FIDELITY (CRITICAL, garment-accuracy only):',
+        'MANDATORY HOSIERY — 15D SHEER BLACK (CRITICAL, garment-accuracy only):',
         '(a) Denier & transparency: ' + denText,
         '(b) Stretch-dependent transparency gradient: where the nylon stretches (kneecaps, front of the shins, tops of the feet, bent joints) it becomes lighter and more transparent; where it bunches or wraps around the sides it is darker and denser. Render this gradient physically, NOT as flat black paint and NOT as glossy latex.',
         '(c) Surface: fine micro-knit nylon texture visible in close/sharp areas, soft low-to-medium satin sheen with a narrow specular highlight running along the shin/calf and the top of the foot; matte otherwise. No shiny wet-look, no fishnet, no pattern unless the reference shows it.',
@@ -2877,17 +2865,7 @@
       $('testConnectionBtn').addEventListener('click', testProviderConnection);
       window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAiModal(); });
       window.addEventListener('beforeunload', saveUiSettings);
-      const syncHosieryUi = () => {
-        $('hosieryToggle').checked = state.hosiery.enabled;
-        $('hosieryDenier').value = state.hosiery.denier;
-        $('hosieryDenier').disabled = !state.hosiery.enabled;
-        $('hosieryBox').style.borderColor = state.hosiery.enabled ? 'rgba(99,102,241,0.55)' : 'var(--border)';
-      };
-      $('hosieryToggle').addEventListener('click', (e) => e.stopPropagation());
-      $('hosieryDenier').addEventListener('click', (e) => e.stopPropagation());
-      $('hosieryToggle').addEventListener('change', (e) => { state.hosiery.enabled = e.target.checked; syncHosieryUi(); saveUiSettings(); });
-      $('hosieryDenier').addEventListener('change', (e) => { state.hosiery.denier = e.target.value; saveUiSettings(); });
-      syncHosieryUi();
+
       $('clearHistoryBtn').addEventListener('click', () => {
         if (!confirm('최근 생성 기록 ' + generationHistory.length + '장을 모두 지울까요? (현재 화면의 드래프트는 유지됩니다)')) return;
         generationHistory = [];
