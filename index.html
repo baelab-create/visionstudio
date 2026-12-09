@@ -720,6 +720,7 @@
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
               <span id="genProgressInline" style="display:none; font-size:11px; color:#818cf8; font-weight:700;"></span>
+              <button type="button" id="saveFolderBtn" class="btn" style="padding:6px 10px; font-size:11px;" title="다운로드 파일을 저장할 폴더를 지정합니다 (크롬·엣지)">📁 저장 폴더: 기본 다운로드</button>
               <button type="button" id="downloadAllBtn" class="btn" style="display:none; padding:6px 10px; font-size:11px;">
                 전체 다운로드
               </button>
@@ -1647,7 +1648,63 @@
     function extFromType(type) {
       return type.includes('jpeg') || type.includes('jpg') ? 'jpg' : type.includes('webp') ? 'webp' : 'png';
     }
-    function saveBlob(blob, filename) {
+    // ── 저장 폴더 지정 (File System Access API · 크롬/엣지) ──
+    let saveDirHandle = null;
+    async function loadSaveDir() {
+      try {
+        const db = await openRecentDb();
+        await new Promise(res => {
+          const r = db.transaction('slots').objectStore('slots').get('saveDir');
+          r.onsuccess = () => { saveDirHandle = r.result || null; res(); };
+          r.onerror = () => res();
+        });
+      } catch {}
+      renderSaveFolderBtn();
+    }
+    function renderSaveFolderBtn() {
+      const b = $('saveFolderBtn');
+      if (!b) return;
+      if (!window.showDirectoryPicker) { b.style.display = 'none'; return; }
+      b.textContent = saveDirHandle ? '📁 저장 폴더: ' + saveDirHandle.name : '📁 저장 폴더: 기본 다운로드';
+      b.className = 'btn' + (saveDirHandle ? ' btn-emerald' : '');
+    }
+    async function chooseSaveDir() {
+      try {
+        const h = await window.showDirectoryPicker({ id: 'visionstudio-save', mode: 'readwrite' });
+        saveDirHandle = h;
+        const db = await openRecentDb();
+        db.transaction('slots', 'readwrite').objectStore('slots').put(h, 'saveDir');
+        renderSaveFolderBtn();
+        showToast('이제 "' + h.name + '" 폴더에 바로 저장됩니다.');
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        showError('폴더를 지정할 수 없습니다: ' + (err.message || err) + ' (시스템 보호 폴더는 브라우저가 막을 수 있습니다)');
+      }
+    }
+    async function clearSaveDir() {
+      saveDirHandle = null;
+      try { const db = await openRecentDb(); db.transaction('slots', 'readwrite').objectStore('slots').delete('saveDir'); } catch {}
+      renderSaveFolderBtn();
+      showToast('기본 다운로드 폴더로 되돌렸습니다.');
+    }
+    async function writeToSaveDir(blob, filename) {
+      if (!saveDirHandle) return false;
+      try {
+        let perm = await saveDirHandle.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') perm = await saveDirHandle.requestPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') return false;
+        const fh = await saveDirHandle.getFileHandle(filename, { create: true });
+        const w = await fh.createWritable();
+        await w.write(blob);
+        await w.close();
+        return true;
+      } catch (err) {
+        showError('"' + saveDirHandle.name + '" 폴더에 저장하지 못해 기본 다운로드로 받았습니다: ' + (err.message || err));
+        return false;
+      }
+    }
+    async function saveBlob(blob, filename) {
+      if (await writeToSaveDir(blob, filename)) return;
       const href = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = href; a.download = filename; a.style.display = 'none';
@@ -1658,8 +1715,8 @@
       try {
         const blob = await urlToBlob(draft.url);
         const name = buildDownloadFilename(draft, idx).replace(/\.[a-z]+$/, '.' + extFromType(blob.type || 'image/png'));
-        saveBlob(blob, name);
-        showToast('다운로드: ' + name);
+        await saveBlob(blob, name);
+        showToast((saveDirHandle ? '"' + saveDirHandle.name + '" 폴더에 저장: ' : '다운로드: ') + name);
       } catch (err) {
         window.open(draft.url, '_blank');
         showError('이 이미지는 AI 업체 서버 주소로만 받아져 브라우저 보안(CORS) 때문에 직접 저장할 수 없어 새 탭으로 열었습니다. 새 탭의 이미지에서 오른쪽 클릭 → "이미지를 다른 이름으로 저장"을 사용하세요. (업데이트 이후 새로 생성한 이미지는 바로 다운로드됩니다)');
@@ -1703,7 +1760,7 @@
         btn.textContent = '다운로드 중 ' + (i + 1) + '/' + state.drafts.length + '...';
         try {
           const blob = await urlToBlob(d.url);
-          saveBlob(blob, buildDownloadFilename(d, i).replace(/\.[a-z]+$/, '.' + extFromType(blob.type || 'image/png')));
+          await saveBlob(blob, buildDownloadFilename(d, i).replace(/\.[a-z]+$/, '.' + extFromType(blob.type || 'image/png')));
         } catch { failed.push('#' + (i + 1)); }
         await new Promise(r => setTimeout(r, 700));
       }
@@ -2908,6 +2965,12 @@
       $('testConnectionBtn').addEventListener('click', testProviderConnection);
       window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAiModal(); });
       window.addEventListener('beforeunload', saveUiSettings);
+      $('saveFolderBtn').addEventListener('click', () => {
+        if (saveDirHandle && confirm('현재 저장 폴더: "' + saveDirHandle.name + '"\n\n[확인] 다른 폴더로 변경\n[취소] 기본 다운로드 폴더로 되돌리기')) chooseSaveDir();
+        else if (saveDirHandle) clearSaveDir();
+        else chooseSaveDir();
+      });
+      loadSaveDir();
       const syncHosieryUi = () => {
         $('hosieryToggle').checked = state.hosiery.enabled;
         $('hosieryBox').style.borderColor = state.hosiery.enabled ? 'rgba(99,102,241,0.55)' : 'var(--border)';
