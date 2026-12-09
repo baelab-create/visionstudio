@@ -2107,7 +2107,7 @@
     }
 
     // Provider 5: xAI Grok Imagine (api.x.ai, OpenAI-style JSON)
-    async function callXaiProvider({ apiKey, model, bundle, ratio }) {
+    async function callXaiProvider({ apiKey, model, bundle, ratio, size }) {
       const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey };
       // xAI 지원 비율에 4:5가 없음 → 가장 가까운 3:4로 대체
       const XAI_RATIOS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '2:1', '1:2'];
@@ -2118,8 +2118,9 @@
       const refs = picked.map(item => ({ type: 'image_url', url: item.dataUrl }));
       const url = refs.length ? 'https://api.x.ai/v1/images/edits' : 'https://api.x.ai/v1/images/generations';
       const prompt = bundle.flatPrompt.length > 7500 ? bundle.flatPrompt.slice(-7500) : bundle.flatPrompt;
-      const build = (minimal) => {
+      const build = (minimal, noRes) => {
         const body = { model, prompt };
+        if (size === '4K' && !noRes) body.resolution = '2k';  // xAI 최대 해상도 2k
         body.response_format = 'b64_json';
         if (!minimal) { body.n = 1; body.aspect_ratio = xaiRatio; }
         if (refs.length === 1) body.image = refs[0];
@@ -2134,6 +2135,11 @@
       };
       let { res, data, text } = await send(false);
       if (res.status === 422 || res.status === 400) ({ res, data, text } = await send(true));
+      if ((res.status === 422 || res.status === 400) && size === '4K') {
+        const r3 = await fetch(url, { method: 'POST', headers, body: JSON.stringify(build(true, true)) });
+        const t3 = await r3.text(); let d3 = {}; try { d3 = JSON.parse(t3); } catch {}
+        res = r3; data = d3; text = t3;
+      }
       if (!res.ok) {
         const detail = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') ||
           (Array.isArray(data?.detail) ? data.detail.map(d => (d.loc || []).join('.') + ': ' + d.msg).join(' / ') : data?.detail) ||
@@ -2262,7 +2268,7 @@
         } else if (pid === 'openrouter') {
           return await callOpenRouterProvider({ apiKey: cfg.apiKey.trim(), model, bundle, ratio: state.ratio });
         } else if (pid === 'xai') {
-          return await callXaiProvider({ apiKey: cfg.apiKey.trim(), model, bundle, ratio: state.ratio });
+          return await callXaiProvider({ apiKey: cfg.apiKey.trim(), model, bundle, ratio: state.ratio, size });
         } else if (pid === 'openai') {
           return await callOpenAIProvider({ apiKey: cfg.apiKey.trim(), model, bundle, ratio: state.ratio });
         } else {
@@ -2414,6 +2420,32 @@
       }
     }
 
+    // AI 결과가 4K(긴 변 3840px)보다 작으면 브라우저에서 고품질 리샘플링으로 4K 픽셀 크기 보장
+    function getImageSize(url) {
+      return new Promise(res => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight, im }); im.onerror = () => res(null); im.src = url; });
+    }
+    async function ensure4K(url) {
+      const info = await getImageSize(url);
+      if (!info) return { url, w: 0, h: 0, aiW: 0, aiH: 0, resampled: false };
+      const TARGET = 3840;
+      const longSide = Math.max(info.w, info.h);
+      if (longSide >= TARGET - 10) return { url, w: info.w, h: info.h, aiW: info.w, aiH: info.h, resampled: false };
+      const scale = TARGET / longSide;
+      const w = Math.round(info.w * scale), h = Math.round(info.h * scale);
+      // 단계적 확대(최대 2배씩)로 계단 현상 감소
+      let src = info.im, cw = info.w, ch = info.h;
+      while (cw < w || ch < h) {
+        const nw = Math.min(w, cw * 2), nh = Math.min(h, ch * 2);
+        const c = document.createElement('canvas'); c.width = nw; c.height = nh;
+        const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+        g.drawImage(src, 0, 0, nw, nh);
+        src = c; cw = nw; ch = nh;
+      }
+      const blob = await new Promise(r => src.toBlob(r, 'image/png'));
+      const out = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+      return { url: out, w, h, aiW: info.w, aiH: info.h, resampled: true };
+    }
+
     async function handleUpscaleSelected() {
       const draft = state.drafts.find(d => d.id === state.selectedDraftId);
       if (!draft || draft.isUpscaled || state.isUpscaling || state.isGenerating) return;
@@ -2432,12 +2464,18 @@
           baseDraftForUpscale: draft.url
         });
         draft.originalUrl = draft.originalUrl || draft.url;
-        draft.url = await inlineRemoteImage(upscaledUrl);
+        const r4k = await ensure4K(await inlineRemoteImage(upscaledUrl));
+        draft.url = r4k.url;
+        draft.pixelW = r4k.w; draft.pixelH = r4k.h;
+        draft.aiPixel = r4k.aiW + '×' + r4k.aiH;
+        draft.resampled = r4k.resampled;
         draft.size = '4K';
         draft.isUpscaled = true;
         state.compareMode = false;
         upsertHistory(draft);
-        showToast('4K 초고화질 업스케일이 완료되었습니다!');
+        showToast(r4k.resampled
+          ? '4K 완료: AI 재생성 ' + r4k.aiW + '×' + r4k.aiH + ' → 4K ' + r4k.w + '×' + r4k.h + ' 리샘플링'
+          : '4K 완료: AI 원본 ' + r4k.w + '×' + r4k.h);
       } catch (err) {
         showError('4K 업스케일 오류: ' + (err.message || err));
       } finally {
@@ -2585,6 +2623,7 @@
         ['적용 렌즈', draft.realismEnabled ? (draft.lensFocalLength + ' 광학 렌더링') : '기본 렌즈'],
         ['사실 묘사 모드', realismLabel],
         ['피부 질감', (draft.realismEnabled && draft.naturalSkinTexture) ? '자연 모공 / 스무딩 배제' : '표준 자연 피부'],
+        ['실제 픽셀 크기', draft.pixelW ? (draft.pixelW + '×' + draft.pixelH + (draft.resampled ? ' (AI ' + draft.aiPixel + ' → 4K 리샘플링)' : ' (AI 원본)')) : '확인 중'],
         ['얼굴 · 헤어 보존', '1번 메인 모델 강력 고정']
       ];
       const factsEl = $('inspectorFacts');
