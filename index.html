@@ -560,10 +560,14 @@
           </div>
           <input type="file" id="fileInput3" accept="image/*" style="display:none;" />
           <div id="hosieryBox" style="margin-top:8px; padding:8px 9px; border:1px solid var(--border); border-radius:9px; background:var(--panel-2); display:flex; flex-direction:column; gap:7px;">
-            <label class="checkbox-row" style="font-weight:700;">
-              <input type="checkbox" id="hosieryToggle" />
-              <span>스타킹 강화 <span style="color:#fb7185;">· 15D 시스루 고정 (중요)</span></span>
-            </label>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <span style="font-weight:800; font-size:12px;">스타킹 강화 <span style="color:#fb7185;">· 15D 시스루 (중요)</span></span>
+              <div style="display:flex; border:1px solid var(--border-strong); border-radius:8px; overflow:hidden;">
+                <button type="button" id="hosieryOnBtn" style="padding:5px 12px; font-size:11px; font-weight:800;">ON</button>
+                <button type="button" id="hosieryOffBtn" style="padding:5px 12px; font-size:11px; font-weight:800;">OFF</button>
+              </div>
+              <input type="checkbox" id="hosieryToggle" style="display:none;" />
+            </div>
             <div id="hosieryColorRow" class="grid-3" style="gap:6px;">
               <button type="button" class="choice-btn center" data-hosiery-color="black">블랙</button>
               <button type="button" class="choice-btn center" data-hosiery-color="white">화이트</button>
@@ -1289,31 +1293,37 @@
     // ── 검은 스타킹 디테일 지침 ──
     // 스타킹 색상별 사양 (두께는 항상 15D 시스루)
     const HOSIERY_COLORS = {
-      black: { ko: '블랙', en: 'BLACK',
+      black: { ko: '블랙', en: 'BLACK', not: '',
         veil: 'skin seen through a light smoky-black veil',
         edge: 'ONLY the outer edges/contours of the legs, where the nylon is seen at a grazing angle, appear distinctly darker black',
         toe: 'a darker, denser, near-opaque black toe box' },
-      white: { ko: '화이트', en: 'WHITE',
-        veil: 'skin seen through a soft milky-white veil (pale, slightly cool, NOT solid white paint)',
-        edge: 'ONLY the outer edges/contours of the legs, where the nylon is seen at a grazing angle, appear brighter and more solid white',
-        toe: 'a denser, more opaque bright-white toe box' },
-      nude: { ko: '살색', en: 'NUDE / SKIN-TONE (natural beige matched to the model\'s skin)',
-        veil: 'the model\'s own skin with a barely-there, even-toned nylon film — legs look smoothly perfected but clearly still skin',
-        edge: 'ONLY the outer contours show a slightly deeper beige tint and a visible fine matte knit texture that reveals the stockings are worn (no shine)',
-        toe: 'a slightly darker beige, denser toe box' }
+      white: { ko: '화이트', en: 'WHITE', not: 'The hosiery color is WHITE — NOT black, NOT gray, NOT nude. If the reference photo shows black stockings, RECOLOR them to white while keeping the same sheerness, texture and toe detail.',
+        veil: 'pale skin seen through a thin translucent PURE-WHITE nylon veil, like the classic sheer white bridal/nurse pantyhose — the legs look clearly lighter and whiter than bare skin, with a soft white haze over the skin tone',
+        edge: 'the outer edges/contours of the legs, where the nylon is seen at a grazing angle, appear brighter, more solid OPAQUE WHITE, forming visible white outlines along the calves and thighs',
+        toe: 'a denser, clearly visible OPAQUE BRIGHT-WHITE reinforced toe box (whiter than the rest of the foot)' },
+      nude: { ko: '살색', en: 'NUDE / SKIN-TONE BEIGE', not: 'The hosiery color is NUDE BEIGE (skin-tone) — NOT black, NOT white, NOT gray; the model must still be clearly WEARING pantyhose (not bare legs). If the reference photo shows black stockings, RECOLOR them to nude beige while keeping the same sheerness, texture and toe detail.',
+        veil: 'skin covered by a thin even BEIGE nylon layer — the legs look slightly more uniform, a half-tone warmer/tanner and smoother than the bare skin of the arms and face, which makes the hosiery recognizable',
+        edge: 'the outer contours show a deeper caramel-beige tint where the nylon overlaps at a grazing angle, plus a visible fine matte knit texture (no shine)',
+        toe: 'a clearly visible DARKER BEIGE / light-brown reinforced toe box with a seam line across the toes — the key cue that proves nude pantyhose are worn' }
     };
     function buildHosieryDirective() {
       if (!state.hosiery || !state.hosiery.enabled) return '';
       const c = HOSIERY_COLORS[state.hosiery.color] || HOSIERY_COLORS.black;
       return [
         'MANDATORY HOSIERY — 15D ULTRA-SHEER ' + c.en + ' PANTYHOSE (CRITICAL, garment-accuracy only):',
+        c.not,
         '(a) Denier & transparency: ALWAYS 15 denier ULTRA-SHEER ' + c.en + ' pantyhose on both legs, REGARDLESS of the hosiery shown in any reference image (if a reference shows a different color, thicker/opaque or no hosiery, replace it with 15D sheer ' + c.en + '; keep every other garment as referenced). The skin is CLEARLY visible through the nylon over the whole leg — thighs, knees, shins and the tops of the feet read as ' + c.veil + '; ' + c.edge + '. NEVER render opaque, thick or solid-colored tights.',
         '(b) Stretch-dependent transparency gradient: where the nylon stretches (kneecaps, front of the shins, tops of the feet, bent joints) it becomes even more transparent; where it bunches or wraps around the sides it looks denser. Render this gradient physically, NOT as flat paint and NOT as glossy latex.',
         '(c) Surface: FULLY MATTE fine-knit nylon — the delicate micro-knit mesh texture must be clearly visible across the legs and feet (especially in sharp/close areas), like a fine soft fabric. ABSOLUTELY NO sheen, NO gloss, NO satin shine, NO specular highlight streaks on shins, calves, knees or feet; no wet-look, no shimmer, no fishnet, no pattern. Light falls on it softly and diffusely.',
         '(d) Toe and foot detail: a REINFORCED TOE — ' + c.toe + ' covering the toes with a visible horizontal toe seam line across the top of the toes, the individual toe shapes softly visible through the nylon; follow the reference for heel reinforcement. The feet are in stockings only, no shoes unless the reference shows shoes.',
         '(e) Fit: tight second-skin fit with natural micro-wrinkles only at the ankles and the bend of the knees/insteps; no sagging, no runs/ladders, no snags.',
         '(f) Waistband/top edge and how far up the hosiery goes must follow the reference (pantyhose vs. thigh-high); never invent lace tops or garters.'
-      ].join(' ');
+      ].filter(Boolean).join(' ');
+    }
+    function hosieryColorOverrideNote() {
+      if (!state.hosiery || !state.hosiery.enabled) return '';
+      const c = HOSIERY_COLORS[state.hosiery.color] || HOSIERY_COLORS.black;
+      return ' EXCEPTION — HOSIERY: whatever stockings/pantyhose appear in this photo, the generated model wears 15D sheer ' + c.en + ' pantyhose instead (see MANDATORY HOSIERY).';
     }
 
     function setSlotImage(slotNum, dataUrl) {
@@ -1881,7 +1891,7 @@
         'STRICT REFERENCE ISOLATION: Use Pose, Outfit, and Background references strictly as non-identity guides. Never blend faces or hairstyles from other references.',
         'FACE CONSISTENCY + NATURAL EXPRESSION: the face must be the same person as REFERENCE 1 in every image (identical bone structure, eyes, nose, lips, skin tone, hairstyle), while the expression stays natural and alive — relaxed facial muscles, a genuine soft expression with eyes that match the mouth (no frozen, stiff or exaggerated smile, no doll-like or plastic face, no uncanny symmetry). Keep anatomically correct hands (5 natural fingers each) and feet (5 toes each).',
         'FULL-BODY FRAMING RULE (ALWAYS, overrides any reference photo\'s crop): the ENTIRE model must be inside the image — from the top of the hair down to the hands with ALL fingers, and both feet with ALL toes. Nothing may be cut off by the frame edges or hidden behind furniture or other body parts unless the pose naturally overlaps them; keep a small margin above the head and below the toes. If the camera angle makes this tight, move the camera back or widen the framing instead of cropping.',
-        'SECOND PRIORITY RULE — WARDROBE FIDELITY: reproduce ONLY the clothing items that are actually visible in the outfit source — never add items it does not show (no shoes/heels/sandals, socks, jewelry, bags, belts, hats, outerwear or extra layers). Footwear state must match exactly: barefoot stays barefoot, stocking feet stay in stockings without shoes. Keep exact colors, sheerness, lace/pattern, length and fit. If the camera angle shows body parts that the outfit photo does not show, continue the SAME garments naturally and add nothing new. Fashion-shoot conventions (e.g., adding heels for a lookbook) must NEVER override the outfit reference.'
+        'SECOND PRIORITY RULE — WARDROBE FIDELITY: reproduce ONLY the clothing items that are actually visible in the outfit source — never add items it does not show (no shoes/heels/sandals, socks, jewelry, bags, belts, hats, outerwear or extra layers). Footwear state must match exactly: barefoot stays barefoot, stocking feet stay in stockings without shoes. Keep exact colors, sheerness, lace/pattern, length and fit (EXCEPT stockings/pantyhose when the MANDATORY HOSIERY rule is active — its color and denier override the reference). If the camera angle shows body parts that the outfit photo does not show, continue the SAME garments naturally and add nothing new. Fashion-shoot conventions (e.g., adding heels for a lookbook) must NEVER override the outfit reference.'
       ].join('\n');
 
       const labeledImages = [];
@@ -1900,7 +1910,7 @@
         const poseIsOutfit = hasOutfit && state.outfitImage === state.poseImage;
         labeledImages.push({
           label: poseIsOutfit
-            ? '>>> ' + poseRef + ' [POSE + OUTFIT GUIDE — same photo used for both]: Copy the body stance AND the exact wardrobe from this photo, item by item (including items that are NOT worn — e.g., if no shoes are visible, the model wears no shoes). ' + (selectedAngle ? 'IGNORE this photo\'s camera height, lens, angle and framing. ' : '') + 'Keep face & hairstyle 100% locked to ' + (faceRef || 'REFERENCE 1') + '.'
+            ? '>>> ' + poseRef + ' [POSE + OUTFIT GUIDE — same photo used for both]: Copy the body stance AND the exact wardrobe from this photo, item by item (including items that are NOT worn — e.g., if no shoes are visible, the model wears no shoes).' + hosieryColorOverrideNote() + ' ' + (selectedAngle ? 'IGNORE this photo\'s camera height, lens, angle and framing. ' : '') + 'Keep face & hairstyle 100% locked to ' + (faceRef || 'REFERENCE 1') + '.'
             : '>>> ' + poseRef + ' [POSE GUIDE ONLY]: Extract ONLY body stance and limb placement' + (selectedAngle ? ' (IGNORE this photo\'s camera height, lens, angle and framing — those come ONLY from the EXPLICIT CAMERA ANGLE spec)' : ' and framing') + '. Keep face & hairstyle 100% locked to ' + (faceRef || 'REFERENCE 1') + '.',
           dataUrl: state.poseImage
         });
@@ -1911,7 +1921,7 @@
         } else {
           outfitRef = 'REFERENCE ' + (refCounter++);
           labeledImages.push({
-            label: '>>> ' + outfitRef + ' [OUTFIT & GARMENT GUIDE ONLY]: Extract ONLY garments, silhouette, colors, and fabric textures — reproduce exactly the items visible here and nothing more (if no shoes are visible, the model wears NO shoes). Keep face & hairstyle 100% locked to ' + (faceRef || 'REFERENCE 1') + '.',
+            label: '>>> ' + outfitRef + ' [OUTFIT & GARMENT GUIDE ONLY]: Extract ONLY garments, silhouette, colors, and fabric textures — reproduce exactly the items visible here and nothing more (if no shoes are visible, the model wears NO shoes).' + hosieryColorOverrideNote() + ' Keep face & hairstyle 100% locked to ' + (faceRef || 'REFERENCE 1') + '.',
             dataUrl: state.outfitImage
           });
         }
@@ -1939,6 +1949,7 @@
       const headerText = [
         isUpscale ? '### 4K ULTRA-RESOLUTION UPSCALE & IDENTITY LOCK ###' : '### COMMERCIAL FASHION LOOKBOOK — STRICT IDENTITY CONTINUITY ###',
         hasFace ? '- [PRIORITY #1 IDENTITY LOCK]: The sole person MUST be the exact model from REFERENCE 1 (exact face + hairstyle).' : '',
+        (state.hosiery && state.hosiery.enabled) ? '- [HOSIERY COLOR — MUST]: 15D sheer ' + (HOSIERY_COLORS[state.hosiery.color] || HOSIERY_COLORS.black).en + ' pantyhose on both legs. ' + ((HOSIERY_COLORS[state.hosiery.color] || {}).not || '') : '',
         selectedAngle ? '- [PRIORITY #2 CAMERA ANGLE — MUST BE VISIBLY DISTINCT]: ' + selectedAngle.promptDirective + ' Follow the camera height, pitch, lens and framing numbers literally. Do NOT fall back to a generic eye-level medium shot and do NOT copy the camera setup of any reference photo.' : '',
         !hasPose && hasTextGuide ? '- [TEXT-DRIVEN POSE GUIDE]: No pose image provided. Strictly follow the User Text Guide for pose/action: "' + trimmedPrompt + '".' : '',
         !hasOutfit && hasTextGuide ? '- [TEXT-DRIVEN OUTFIT GUIDE]: No outfit image provided. Strictly follow the User Text Guide for garments/styling: "' + trimmedPrompt + '".' : ''
@@ -1955,7 +1966,7 @@
             : '3. Pose: Match exact posture & limb placement of ' + poseRef + (selectedAngle ? ' adapted to EXPLICIT CAMERA ANGLE above.' : '.'))
           : (hasTextGuide ? '3. Pose (FROM USER TEXT GUIDE): Execute the posture & action described in "' + trimmedPrompt + '".' : ''),
         outfitRef
-          ? '4. Attire (STRICT): Match exact garments and styling of ' + outfitRef + '. WARDROBE FIDELITY: reproduce ONLY the clothing items that are actually visible in the outfit source — never add items it does not show (no shoes/heels/sandals, socks, jewelry, bags, belts, hats, outerwear or extra layers). Footwear state must match exactly: barefoot stays barefoot, stocking feet stay in stockings without shoes. Keep exact colors, sheerness, lace/pattern, length and fit. If the camera angle shows body parts that the outfit photo does not show, continue the SAME garments naturally and add nothing new.'
+          ? '4. Attire (STRICT): Match exact garments and styling of ' + outfitRef + '. WARDROBE FIDELITY: reproduce ONLY the clothing items that are actually visible in the outfit source — never add items it does not show (no shoes/heels/sandals, socks, jewelry, bags, belts, hats, outerwear or extra layers). Footwear state must match exactly: barefoot stays barefoot, stocking feet stay in stockings without shoes. Keep exact colors, sheerness, lace/pattern, length and fit (EXCEPT stockings/pantyhose when the MANDATORY HOSIERY rule is active — its color and denier override the reference). If the camera angle shows body parts that the outfit photo does not show, continue the SAME garments naturally and add nothing new.'
           : (hasTextGuide ? '4. Attire (FROM USER TEXT GUIDE): Dress the model in the exact outfit described in "' + trimmedPrompt + '".' : ''),
         buildHosieryDirective() ? '4-1. ' + buildHosieryDirective() : '',
         bgRef ? '5. Environment: Integrate naturally inside ' + bgRef + ' studio setting and furniture.' : '',
@@ -3015,6 +3026,11 @@
       loadSaveDir();
       const syncHosieryUi = () => {
         $('hosieryToggle').checked = state.hosiery.enabled;
+        const on = state.hosiery.enabled;
+        $('hosieryOnBtn').style.background = on ? 'var(--emerald)' : 'transparent';
+        $('hosieryOnBtn').style.color = on ? '#fff' : 'var(--muted)';
+        $('hosieryOffBtn').style.background = on ? 'transparent' : 'var(--rose)';
+        $('hosieryOffBtn').style.color = on ? 'var(--muted)' : '#fff';
         $('hosieryBox').style.borderColor = state.hosiery.enabled ? 'rgba(99,102,241,0.55)' : 'var(--border)';
         $('hosieryColorRow').style.opacity = state.hosiery.enabled ? '1' : '0.4';
         document.querySelectorAll('[data-hosiery-color]').forEach(b => {
@@ -3024,6 +3040,8 @@
       };
       $('hosieryBox').addEventListener('click', (e) => e.stopPropagation());
       $('hosieryToggle').addEventListener('change', (e) => { state.hosiery.enabled = e.target.checked; syncHosieryUi(); saveUiSettings(); });
+      $('hosieryOnBtn').addEventListener('click', () => { state.hosiery.enabled = true; syncHosieryUi(); saveUiSettings(); showToast('스타킹 강화 ON'); });
+      $('hosieryOffBtn').addEventListener('click', () => { state.hosiery.enabled = false; syncHosieryUi(); saveUiSettings(); showToast('스타킹 강화 OFF — 의상 레퍼런스 그대로 따름'); });
       document.querySelectorAll('[data-hosiery-color]').forEach(b => b.addEventListener('click', () => {
         state.hosiery.color = b.dataset.hosieryColor; syncHosieryUi(); saveUiSettings();
       }));
