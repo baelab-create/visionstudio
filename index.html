@@ -470,7 +470,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/10-E</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/10-F</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -696,7 +696,7 @@
         </label>
         <label id="section3Box" style="display:flex; gap:8px; align-items:flex-start; padding:8px 9px; margin-bottom:8px; border:1px solid var(--border); border-radius:9px; background:var(--panel-2); cursor:pointer; font-size:11.5px; line-height:1.45;">
           <input type="checkbox" id="section3Toggle" style="margin-top:2px;">
-          <span><b><span style="color:#34d399;">섹션 3</span> 자유 포즈 4컷 추가</b><br><span style="opacity:.75;">포즈·구도를 AI가 자유롭게 연출 (스탠딩 · 앉은 포즈 · 움직임 · 에디토리얼). 포즈 레퍼런스와 구도 선택은 적용하지 않음</span></span>
+          <span><b><span style="color:#34d399;">섹션 3</span> 자유 포즈 6컷 추가</b><br><span style="opacity:.75;">포즈·구도를 AI가 자유롭게 연출 (스탠딩 · 앉은 포즈 · 움직임 · 에디토리얼 · 와이드 스탠스 · 상반신 클로즈업). 포즈 레퍼런스와 구도 선택은 적용하지 않음</span></span>
         </label>
         <div id="generateActions" style="display:flex; flex-direction:column; gap:8px;">
           <button type="button" id="primaryGenBtn" class="btn btn-primary" style="width:100%; padding:13px; font-size:13px; font-weight:800;">
@@ -1954,7 +1954,9 @@
       { id: 'free_standing', label: '자유 · 스탠딩', brief: 'A dynamic STANDING fashion pose of your own invention — asymmetric, with attitude: for example contrapposto with one arm raised, a crossed-leg stance, or a hand in the hair. Not a stiff catalogue stance.' },
       { id: 'free_seated', label: '자유 · 앉은 포즈', brief: 'A SEATED or floor pose of your own invention — for example sitting on the floor with the legs folded to one side, kneeling upright, or perched on the edge of a seat if the background has one. Graceful, relaxed, long leg lines.' },
       { id: 'free_motion', label: '자유 · 움직임', brief: 'A pose caught IN MOTION — for example mid-step walking toward or past the camera, a slow turn with the hair moving, or stretching up onto the toes. Natural movement, sharp subject.' },
-      { id: 'free_editorial', label: '자유 · 에디토리얼', brief: 'A bold EDITORIAL composition of your own invention — an unexpected camera height or distance, leaning against the wall or furniture, a strong diagonal body line, interesting negative space. Magazine cover energy.' }
+      { id: 'free_editorial', label: '자유 · 에디토리얼', brief: 'A bold EDITORIAL composition of your own invention — an unexpected camera height or distance, leaning against the wall or furniture, a strong diagonal body line, interesting negative space. Magazine cover energy.' },
+      { id: 'free_wide_stance', label: '자유 · 와이드 스탠스', brief: 'A strong STANDING POWER STANCE: feet planted clearly wider than the shoulders, weight even or shifted to one hip, hands on the hips or relaxed at the sides, upright confident posture like a runway finale pose. Shows the full leg line and how the garment fits at the hips.' },
+      { id: 'free_upper_closeup', label: '자유 · 상반신 클로즈업', closeup: true, brief: 'An UPPER-BODY CLOSE-UP of your own invention: framed from the top of the head to around the waist or hips, 85mm portrait lens, shallow depth of field. Focus on the bra / top: cup shape, lace, straps and fabric texture in sharp detail, with a natural relaxed hand or shoulder gesture.' }
     ];
     // 섹션 2: 카메라는 고정, 모델 몸 방향만 회전하는 4컷
     const TURN_SHOTS = [
@@ -2015,7 +2017,7 @@
         J.creative_freedom = { level: 'high', brief: free.brief, direction: 'You are the photographer and art director of this lingerie lookbook. Invent the pose, the camera position and the composition yourself; be creative and make it look like an outstanding professional brand photograph. This picture must look clearly different from a plain front-facing catalogue shot.' + (pose ? ' Do NOT copy the stance of image #' + pose + '.' : '') };
         J.camera = 'Free choice of camera height, distance and lens that suits the pose.';
       } else if (angle) J.camera = { name: angle.label, must_be_visibly_this_angle: true, spec: angle.promptDirective.replace('CAMERA SPEC (follow numerically): ', '') + (pose ? ' Ignore the camera position and crop of image #' + pose + '.' : '') };
-      J.framing = 'Always full body: the entire woman is inside the picture from the top of the hair to both hands with all fingers and both feet with all toes; nothing cropped by the frame edges; small margin above the head and below the toes. If tight, move the camera back instead of cropping. Natural anatomy: five fingers per hand, five toes per foot.';
+      J.framing = (free && free.closeup) ? 'Upper-body crop is allowed for this picture: from the top of the hair to about the waist/hips. The head is never cut off; hands that are in frame are complete with five fingers.' : 'Always full body: the entire woman is inside the picture from the top of the hair to both hands with all fingers and both feet with all toes; nothing cropped by the frame edges; small margin above the head and below the toes. If tight, move the camera back instead of cropping. Natural anatomy: five fingers per hand, five toes per foot.';
       J.pose = free ? { source: 'invented freely as described in creative_freedom', goal: 'the product stays the hero: garments clearly visible and well fitted, not hidden by arms, hands or hair' } : {
         source: pose ? 'copy the body stance and limb placement of image #' + pose + ', adapted to the camera angle' : (ctx.hasTextGuide ? 'as described in user_notes' : 'a natural, elegant professional lookbook pose'),
         goal: 'a polished model pose that presents the product: the garments are unobstructed by arms, hands or hair, fabric lies smooth and well fitted, long clean body lines'
@@ -2944,7 +2946,7 @@
       document.querySelectorAll('[data-face-mode]').forEach(b => b.addEventListener('click', () => { state.faceMode = b.dataset.faceMode; syncFaceMode(); saveUiSettings(); }));
       syncFaceMode();
       $('section3Toggle').checked = !!state.section3;
-      $('section3Toggle').addEventListener('change', (e) => { state.section3 = e.target.checked; saveUiSettings(); showToast(state.section3 ? '섹션 3 ON — 자유 포즈 4컷 추가 생성' : '섹션 3 OFF'); });
+      $('section3Toggle').addEventListener('change', (e) => { state.section3 = e.target.checked; saveUiSettings(); showToast(state.section3 ? '섹션 3 ON — 자유 포즈 6컷 추가 생성' : '섹션 3 OFF'); });
       $('dualSectionToggle').checked = !!state.dualSection;
       $('dualSectionToggle').addEventListener('change', (e) => { state.dualSection = e.target.checked; saveUiSettings(); showToast(state.dualSection ? '섹션 2 ON — 모델 회전 4컷 추가 생성' : '섹션 2 OFF'); });
       $('hosieryBox').addEventListener('click', (e) => e.stopPropagation());
