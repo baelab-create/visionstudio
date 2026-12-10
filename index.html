@@ -522,6 +522,12 @@
             <div style="font-size:10px; color:var(--muted); margin-top:3px;">Ctrl+V 붙여넣기 / 드래그 &amp; 드롭 지원</div>
           </div>
           <input type="file" id="fileInput1" accept="image/*" style="display:none;" />
+          <div id="faceModeBox" style="display:flex; gap:6px; margin-top:8px;">
+            <button type="button" class="choice-btn center" data-face-mode="ref" style="flex:1;">레퍼런스 얼굴</button>
+            <button type="button" class="choice-btn center" data-face-mode="profile" style="flex:1;">옆모습 · 올림머리</button>
+            <button type="button" class="choice-btn center" data-face-mode="mask" style="flex:1;">블랙 마스크</button>
+          </div>
+          <div id="faceModeHelp" class="help-text" style="margin-top:5px;"></div>
         </div>
 
         <!-- Slot 2 -->
@@ -688,13 +694,8 @@
         <!-- Generate Action Buttons -->
         <label id="dualSectionBox" style="display:flex; gap:8px; align-items:flex-start; padding:8px 9px; margin-bottom:8px; border:1px solid var(--border); border-radius:9px; background:var(--panel-2); cursor:pointer; font-size:11.5px; line-height:1.45;">
           <input type="checkbox" id="dualSectionToggle" style="margin-top:2px;">
-          <span><b><span style="color:#60a5fa;">섹션 1</span> + <span style="color:#f87171;">섹션 2</span> 동시 생성</b><br><span style="opacity:.75;">섹션 1 = 기본 컷 · 섹션 2 = 란제리 캠페인 무드 컷 · 얼굴 레퍼런스 미사용 익명 모델 (생성 장수 2배)</span></span>
+          <span><b><span style="color:#60a5fa;">섹션 1</span> + <span style="color:#f87171;">섹션 2</span> 동시 생성</b><br><span style="opacity:.75;">섹션 1 = 선택한 구도의 정면 기본 컷 · 섹션 2 = 모델 회전 4컷 (측면 45° · 측면 90° · 후면 45° · 후면) 추가 생성</span></span>
         </label>
-        <div id="sec2StyleBox" style="display:none; gap:6px; margin:-2px 0 8px; align-items:center; font-size:11.5px;">
-          <span style="color:#f87171; font-weight:700; white-space:nowrap;">섹션 2 모델</span>
-          <button type="button" class="choice-btn center" data-sec2-style="profile" style="flex:1;">측면 · 올림머리</button>
-          <button type="button" class="choice-btn center" data-sec2-style="mask" style="flex:1;">블랙 마스크 착용</button>
-        </div>
         <div id="generateActions" style="display:flex; flex-direction:column; gap:8px;">
           <button type="button" id="primaryGenBtn" class="btn btn-primary" style="width:100%; padding:13px; font-size:13px; font-weight:800;">
             3가지 Draft 제안 생성 (1K)
@@ -1211,7 +1212,7 @@
         const a = getAngleById(h.cameraAngle);
         b.title = (a ? a.label + ' · ' : '') + h.size + ' · ' + new Date(h.createdAt).toLocaleString('ko-KR');
         const im = document.createElement('img'); im.src = h.url; im.alt = 'history';
-        const tg = document.createElement('span'); tg.className = 'h-tag'; tg.textContent = (h.isUpscaled ? '4K · ' : '') + (a ? a.label.split(' (')[0] : '기본');
+        const tg = document.createElement('span'); tg.className = 'h-tag'; tg.textContent = (h.isUpscaled ? '4K · ' : '') + (h.turnLabel || (a ? a.label.split(' (')[0] : '기본'));
         b.appendChild(im); b.appendChild(tg);
         b.onclick = () => {
           if (state.isGenerating) return;
@@ -1230,7 +1231,7 @@
     function saveUiSettings() {
       try {
         localStorage.setItem(UI_SETTINGS_KEY, JSON.stringify({
-          ratio: state.ratio, cameraAngles: state.cameraAngles, realism: state.realism, prompt: state.prompt, hosiery: state.hosiery, dualSection: !!state.dualSection, sec2Style: state.sec2Style === 'mask' ? 'mask' : 'profile'
+          ratio: state.ratio, cameraAngles: state.cameraAngles, realism: state.realism, prompt: state.prompt, hosiery: state.hosiery, dualSection: !!state.dualSection, faceMode: state.faceMode || 'ref'
         }));
       } catch {}
     }
@@ -1244,7 +1245,7 @@
         if (!REALISM_MODES.some(m => m.id === state.realism.mode)) state.realism.mode = 'iphone_14_pro_closeup';
         if (typeof v.prompt === 'string') state.prompt = v.prompt;
         state.dualSection = !!v.dualSection;
-        state.sec2Style = v.sec2Style === 'mask' ? 'mask' : 'profile';
+        state.faceMode = ['ref', 'profile', 'mask'].includes(v.faceMode) ? v.faceMode : 'ref';
         if (v.hosiery && typeof v.hosiery === 'object') state.hosiery = { enabled: v.hosiery.enabled !== false, color: HOSIERY_COLORS[v.hosiery.color] ? v.hosiery.color : 'black', denier: v.hosiery.denier === '15' ? '15' : '5' };
 
       } catch {}
@@ -1729,7 +1730,7 @@
       const segs = [dateStr, timeStr, seqStr, sizeStr];
 
       const angleObj = getAngleById(draft.cameraAngle);
-      if (angleObj) segs.push(sanitizeSeg(angleObj.id));
+      if (draft.turn) segs.push(sanitizeSeg(draft.turn)); else if (angleObj) segs.push(sanitizeSeg(angleObj.id));
 
       if (draft.realismEnabled && draft.realismMode) {
         const rm = REALISM_MODES.find(m => m.id === draft.realismMode);
@@ -1947,6 +1948,13 @@
         'COLOUR MATCH: the whole pantyhose from waistband to toes is one colour (' + c.en + '), and any underwear or bodysuit worn with it or showing beneath it is recoloured to the same ' + c.en + ' — keep its cut, fabric and coverage exactly as in the outfit photo and change only the colour, so no other underwear colour shows through.'
       ].filter(Boolean).join(' ');
     }
+    // 섹션 2: 카메라는 고정, 모델 몸 방향만 회전하는 4컷
+    const TURN_SHOTS = [
+      { id: 'side45', deg: 45, label: '측면 45°', en: 'front three-quarter view (45°)', rule: 'Her body is turned 45 degrees away from the camera: the chest and hips point diagonally, the near shoulder is closer to the camera, both the front and one side of the body are visible.', product: 'front and side seams, cup and side panel.' },
+      { id: 'side90', deg: 90, label: '측면 90°', en: 'full side view (90°)', rule: 'Her body is turned exactly 90 degrees: a true side silhouette, the chest and toes point to the edge of the frame, only one side of the body is seen, the far arm and leg are mostly hidden behind the near ones.', product: 'side line, side seam, waistband and leg opening in profile.' },
+      { id: 'back45', deg: 135, label: '후면 45°', en: 'back three-quarter view (135°)', rule: 'Her body is turned 135 degrees: the back is toward the camera at a diagonal, the back and one side of the body are visible, the chest is not visible.', product: 'back panel, back strap/closure and side seam.' },
+      { id: 'back180', deg: 180, label: '후면', en: 'full back view (180°)', rule: 'Her body is turned 180 degrees: she stands with her back squarely to the camera, the shoulder blades, back of the hips, back of the knees and heels face the camera symmetrically.', product: 'the full back design: straps, closure, back coverage and back seams.' }
+    ];
     function buildGrokPrompt(ctx, picked, dropped) {
       const n = (kind) => { const i = picked.findIndex(it => refKind(it) === kind); return i === -1 ? 0 : i + 1; };
       const face = n('face'), pose = n('pose'), outfit = n('outfit') || (ctx.poseIsOutfit ? n('pose') : 0), bg = n('bg'), base = n('base');
@@ -1955,9 +1963,12 @@
       const activeBg = state.customBackgroundImage || state.backgroundImage;
       const preset = getBackgroundByUrl(activeBg);
       const hosiery = buildGrokHosiery();
-      const away = ctx.section === 2;
+      const faceMode = ctx.faceMode || 'ref';
+      const away = faceMode !== 'ref';
+      const turn = TURN_SHOTS.find(t => t.id === ctx.turn) || null;
+      const backView = !!(turn && turn.deg >= 135);
       const roles = {};
-      if (face) roles['image_' + face] = away ? 'hairstyle, skin tone and apparent age of the model' : 'FACE and HAIR of the model (identity)';
+      if (face) roles['image_' + face] = backView ? 'HAIR of the model (she is seen from behind)' : 'FACE and HAIR of the model (identity)';
       if (pose) roles['image_' + pose] = ctx.poseIsOutfit ? 'body POSE and OUTFIT only' : 'body POSE only';
       if (outfit && outfit !== pose) roles['image_' + outfit] = 'OUTFIT only (the product)';
       if (bg) roles['image_' + bg] = 'BACKGROUND only';
@@ -1970,23 +1981,28 @@
           output: base ? 'the same photograph re-rendered at maximum resolution' : 'ONE photorealistic photograph of ONE woman'
         },
         image_roles: roles,
-        priority_order: base ? ['identical to the draft', 'finer real detail'] : [away ? 'head' : 'face', 'camera', 'framing', 'pose', 'outfit', 'hosiery', 'background', 'look']
+        priority_order: base ? ['identical to the draft', 'finer real detail'] : [away ? 'head' : 'face', turn ? 'body_rotation' : null, 'camera', 'framing', 'pose', 'outfit', 'hosiery', 'background', 'look'].filter(Boolean)
       };
       if (base) {
         J.task = 'Re-render image #' + base + ' as the same photograph: identical composition, pose, outfit, lighting and background — only add real fine detail (skin texture, hair strands, fabric weave, lace). Change nothing else.';
-        if (face && !away) J.face = 'The woman is the exact person in image #' + face + ': same face shape and width, forehead, eye shape/size/spacing and eyelid type, eyebrows, nose bridge/tip/width, lip shape and thickness, cheekbones, jawline and chin, skin tone, moles, apparent age, and the same hairstyle (length, cut, parting/bangs, colour). Do not beautify, slim, enlarge the eyes or replace it with a generic model face. Never take any facial feature or hair from the other images — ignore the faces in them completely. Keep the face sharp and clearly recognizable even though the full body is in frame. Lifelike, not stiff or doll-like.';
+        if (face && !backView) J.face = 'The woman is the exact person in image #' + face + ': same face shape and width, forehead, eye shape/size/spacing and eyelid type, eyebrows, nose bridge/tip/width, lip shape and thickness, cheekbones, jawline and chin, skin tone, moles, apparent age, and the same hairstyle (length, cut, parting/bangs, colour). Do not beautify, slim, enlarge the eyes or replace it with a generic model face. Never take any facial feature or hair from the other images — ignore the faces in them completely. Keep the face sharp and clearly recognizable even though the full body is in frame. Lifelike, not stiff or doll-like.';
         if (hosiery) J.hosiery = 'Keep the hosiery exactly as in the draft, with finer real nylon detail. ' + hosiery;
         return JSON.stringify(J, null, 1);
       }
-      if (ctx.section === 2 && state.sec2Style === 'mask') J.head = { direction: 'toward the camera or a slight three-quarter turn', identity: 'an anonymous virtual adult model with a generic invented face — no face reference is used for this picture',
+      if (faceMode === 'mask') J.head = { direction: 'toward the camera or a slight three-quarter turn', identity: 'an anonymous virtual adult model with a generic invented face — no face reference is used for this picture',
         mask: 'She wears a plain matte BLACK fabric face mask (seamless ear-loop fashion mask) that fully covers the nose, mouth, cheeks and chin, fitting snugly from the bridge of the nose to under the chin. The mask stays on and correctly positioned; no logo or pattern on it.',
         hair: 'Long straight dark brown hair worn down with a natural parting, some strands falling along the sides of the face.',
         rule: 'Only the eyes, eyebrows and forehead are visible above the mask, with a calm natural gaze. Natural fair skin tone consistent over the whole body.' };
-      else if (ctx.section === 2) J.head = { direction: 'strict side profile, turned 90 degrees or more away from the camera', face_visible: false, identity: 'an anonymous virtual adult model — no face reference is used for this picture',
+      else if (faceMode === 'profile') J.head = { direction: 'strict side profile, turned 90 degrees or more away from the camera', face_visible: false, identity: 'an anonymous virtual adult model — no face reference is used for this picture',
         hair: 'Dark brown hair in a loose, slightly messy high bun (casual updo) at the crown. Soft side-swept bangs and long loose face-framing strands hang down in front of the ear and along the temple, cheek and jaw, with fine baby hairs and wisps at the hairline and nape. The nape and neck line are exposed.',
         rule: 'Measured relative to the CAMERA (not to her body), the head is rotated a full 90 degrees or more, chin slightly down, so the camera sees the side and back of the head. A diagonal or three-quarter view of the face is wrong. The bangs and side strands fall across the forehead, eye area and cheek so the face cannot be recognised: no eye and no full facial features are visible — at most the tip of the nose, the lips edge, the jawline and an ear appear between strands. No mirror or reflection shows her face. Neck and shoulders natural and relaxed; natural fair skin tone consistent over the whole body.' };
-      else if (face) J.face = { direction: 'toward the camera', hair: 'Exactly the hairstyle of image #' + face + ': same length, cut, layers, parting, bangs/fringe, volume, curl or straightness, colour and the way it falls around the face and shoulders. Do not restyle, shorten, lengthen, tie up or recolour it.', expression_and_mood: 'Reproduce the expression of image #' + face + ': the same eye openness and gaze feeling, the same mouth (closed / slightly open / smile strength), the same brow tension, and the same makeup style and intensity. The overall mood and aura of the person (for example calm, cool, innocent, chic) must feel like image #' + face + ' — as if the same person in the same mood was photographed again in this scene.', rule: 'The woman is the exact person in image #' + face + ': same face shape and width, forehead, eye shape/size/spacing and eyelid type, eyebrows, nose bridge/tip/width, lip shape and thickness, cheekbones, jawline and chin, skin tone, moles, apparent age, and the same hairstyle (length, cut, parting/bangs, colour). Do not beautify, slim, enlarge the eyes or replace it with a generic model face. Never take any facial feature or hair from the other images — ignore the faces in them completely. Keep the face sharp and clearly recognizable even though the full body is in frame. Lifelike, not stiff or doll-like.' };
-      if (angle) J.camera = { name: angle.label, must_be_visibly_this_angle: true, spec: angle.promptDirective.replace('CAMERA SPEC (follow numerically): ', '') + (pose ? ' Ignore the camera position and crop of image #' + pose + '.' : '') };
+      else if (face && backView) J.face = { direction: 'facing away from the camera', face_visible: false, hair: 'Exactly the hairstyle and hair colour of image #' + face + ', seen from behind / back three-quarter. Do not turn the head back toward the camera.' };
+      else if (face) J.face = { direction: turn ? 'head follows the body rotation naturally; the visible part of the face must still be the person of image #' + face : 'toward the camera', hair: 'Exactly the hairstyle of image #' + face + ': same length, cut, layers, parting, bangs/fringe, volume, curl or straightness, colour and the way it falls around the face and shoulders. Do not restyle, shorten, lengthen, tie up or recolour it.', expression_and_mood: 'Reproduce the expression of image #' + face + ': the same eye openness and gaze feeling, the same mouth (closed / slightly open / smile strength), the same brow tension, and the same makeup style and intensity. The overall mood and aura of the person (for example calm, cool, innocent, chic) must feel like image #' + face + ' — as if the same person in the same mood was photographed again in this scene.', rule: 'The woman is the exact person in image #' + face + ': same face shape and width, forehead, eye shape/size/spacing and eyelid type, eyebrows, nose bridge/tip/width, lip shape and thickness, cheekbones, jawline and chin, skin tone, moles, apparent age, and the same hairstyle (length, cut, parting/bangs, colour). Do not beautify, slim, enlarge the eyes or replace it with a generic model face. Never take any facial feature or hair from the other images — ignore the faces in them completely. Keep the face sharp and clearly recognizable even though the full body is in frame. Lifelike, not stiff or doll-like.' };
+      if (backView && J.head) J.head = { direction: 'facing away from the camera together with the body; the face is not visible', face_visible: false, identity: J.head.identity, hair: J.head.hair + ' Seen from behind.' };
+      if (turn) {
+        J.body_rotation = { name: turn.en, degrees_from_camera: turn.deg, must_be_visibly_this_view: true, rule: turn.rule + ' The CAMERA does not move; her whole body (feet, hips, chest, shoulders) is rotated on the spot. This view shows how the garments look from this side: ' + turn.product };
+        J.camera = { name: 'straight level catalogue camera', spec: 'Camera at chest height (about 1.2 m), perfectly level, 85mm lens, about 7 m away; she stands upright in the centre of the frame.' + (pose ? ' Ignore the camera position, body direction and crop of image #' + pose + '.' : '') };
+      } else if (angle) J.camera = { name: angle.label, must_be_visibly_this_angle: true, spec: angle.promptDirective.replace('CAMERA SPEC (follow numerically): ', '') + (pose ? ' Ignore the camera position and crop of image #' + pose + '.' : '') };
       J.framing = 'Always full body: the entire woman is inside the picture from the top of the hair to both hands with all fingers and both feet with all toes; nothing cropped by the frame edges; small margin above the head and below the toes. If tight, move the camera back instead of cropping. Natural anatomy: five fingers per hand, five toes per foot.';
       J.pose = {
         source: pose ? 'copy the body stance and limb placement of image #' + pose + ', adapted to the camera angle' : (ctx.hasTextGuide ? 'as described in user_notes' : 'a natural, elegant professional lookbook pose'),
@@ -2000,7 +2016,6 @@
         : activeBg ? ((preset && BG_TEXT[preset.id]) || 'a clean bright studio') + ', with natural floor contact shadows.'
         : 'a clean bright neutral studio.';
       J.look = ctx.realismPrompt;
-      if (ctx.section === 2) J.campaign_mood = 'this frame is the hero image of a premium adult lingerie brand campaign (boudoir editorial). She is clearly an adult woman, confident and alluring: ' + (away ? 'head, hair and face covering exactly as described in "head", relaxed self-assured posture.' : 'direct eye contact with the camera, relaxed self-assured expression with softly parted lips, chin slightly lifted.') + ' Within the pose above, refine the body line to flatter the garment: weight on one hip, gentle S-curve, long extended legs, relaxed graceful hands. Keep the same room but give the light a warm, soft, directional evening mood with gentle shadows that sculpt the figure and show the fabric, lace and sheer textures of the product. Intimate, luxurious, tasteful; the garments and their coverage stay exactly as in the outfit photo.';
       if (ctx.hasTextGuide) J.user_notes = ctx.trimmedPrompt;
       J.variation = ctx.variation;
       return JSON.stringify(J, null, 1);
@@ -2016,7 +2031,7 @@
       // 섹션 2는 얼굴 레퍼런스를 보내지 않음 (익명 가상 모델 · 측면 · 올림머리)
       const bgPresetNow = state.customBackgroundImage ? null : getBackgroundByUrl(state.backgroundImage);
       const textOnlyBg = bgPresetNow && bgPresetNow.id === 'pure_white_seamless';  // 흰 배경은 이미지 대신 글로 지시
-      const usable = bundle.labeledImages.filter(it => !(bundle.ctx.section === 2 && refKind(it) === 'face') && !(textOnlyBg && refKind(it) === 'bg'));
+      const usable = bundle.labeledImages.filter(it => !(bundle.ctx.faceMode !== 'ref' && refKind(it) === 'face') && !(textOnlyBg && refKind(it) === 'bg'));
       const attempt = async (maxRefs, minimal, noRes, noQuality) => {
         const { picked, dropped } = pickRefs(usable, maxRefs);
         const refs = picked.map(item => ({ type: 'image_url', url: item.dataUrl }));
@@ -2120,14 +2135,15 @@
       } catch { return url; }
     }
 
-    async function invokeActiveAiModel({ angleId, variationIndex, size, baseDraftForUpscale, section }) {
+    async function invokeActiveAiModel({ angleId, variationIndex, size, baseDraftForUpscale, turn, faceMode }) {
       const { pid, cfg, model, hasKey } = getActiveProviderInfo();
       if (!hasKey && pid !== 'custom') {
         openAiModal();
         throw new Error('먼저 [AI 모델 · API 연결 설정]에서 API 키를 입력해 주세요.');
       }
       const bundle = buildPromptBundle({ angleId, variationIndex, baseDraftForUpscale });
-      bundle.ctx.section = section || 1;
+      bundle.ctx.turn = turn || null;
+      bundle.ctx.faceMode = faceMode || state.faceMode || 'ref';
       // 전송용 레퍼런스 경량화 (업스케일 원본 드래프트는 제외)
       bundle.labeledImages = await Promise.all(bundle.labeledImages.map(async item => {
         if (item.dataUrl === baseDraftForUpscale) return item;
@@ -2147,7 +2163,7 @@
 
     // Generation Flow
     async function handleGenerate(requestedCount) {
-      if (!state.faceImage) {
+      if (!state.faceImage && (state.faceMode || 'ref') === 'ref') {
         showError('1. Main Model Face 이미지는 필수입니다. 메인 인물의 얼굴 레퍼런스를 먼저 등록해 주세요.');
         return;
       }
@@ -2172,7 +2188,8 @@
 
       const baseCount = angleQueue.length;
       const sectionQueue = angleQueue.map(() => 1);
-      if (state.dualSection) { angleQueue = angleQueue.concat(angleQueue); for (let k = 0; k < baseCount; k++) sectionQueue.push(2); }
+      const turnQueue = angleQueue.map(() => null);
+      if (state.dualSection) TURN_SHOTS.forEach(t => { angleQueue.push('front_shot'); sectionQueue.push(2); turnQueue.push(t.id); });
       state.isGenerating = true;
       state.drafts = [];
       state.selectedDraftId = null;
@@ -2196,7 +2213,9 @@
       const runOne = async (i) => {
           const angleId = angleQueue[i];
           const section = sectionQueue[i];
-          const angleLabel = (state.dualSection ? '[섹션 ' + section + '] ' : '') + (getAngleById(angleId)?.label || 'Draft #' + ((i % baseCount) + 1));
+          const turnId = turnQueue[i];
+          const turnObj = TURN_SHOTS.find(t => t.id === turnId);
+          const angleLabel = (state.dualSection ? '[섹션 ' + section + '] ' : '') + (turnObj ? turnObj.label : (getAngleById(angleId)?.label || 'Draft #' + (i + 1)));
           if (abortErr) return;
           state.progressMessage = angleQueue.length === 1
             ? (angleLabel ? angleLabel + ' (1K) 생성 중...' : model + '로 1K 이미지 생성 중...')
@@ -2209,14 +2228,14 @@
           try {
             let imgUrl;
             try {
-              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: i % baseCount, size: '1K', baseDraftForUpscale: null, section });
+              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: turnId ? 0 : i, size: '1K', baseDraftForUpscale: null, turn: turnId });
             } catch (firstErr) {
               const m = String(firstErr?.message || firstErr);
               if (/moderation/i.test(m) || !/429|500|502|503|504|overload|rate.?limit|quota exceeded per minute|unavailable|timeout|temporar|이미지 데이터를 찾지/i.test(m)) throw firstErr;
               state.progressMessage = (angleLabel || 'Draft #' + (i + 1)) + ' 일시 오류 → 4초 후 자동 재시도...';
               renderStage();
               await new Promise(r => setTimeout(r, 4000));
-              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: i % baseCount, size: '1K', baseDraftForUpscale: null, section });
+              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: turnId ? 0 : i, size: '1K', baseDraftForUpscale: null, turn: turnId });
             }
 
             imgUrl = await inlineRemoteImage(imgUrl);
@@ -2225,7 +2244,7 @@
               pixelW: pxInfo ? pxInfo.w : 0, pixelH: pxInfo ? pxInfo.h : 0,
               qualityLabel: state.lastGrokQuality || '',
               section: state.dualSection ? section : 0,
-              sec2Style: state.sec2Style || 'profile',
+              turn: turnId || null, turnLabel: turnObj ? turnObj.label : '', faceMode: state.faceMode || 'ref',
               id: 'draft-' + (i + 1) + '-' + Date.now(),
               url: imgUrl,
               originalUrl: null,
@@ -2326,7 +2345,7 @@
           variationIndex: 0,
           size: '4K',
           baseDraftForUpscale: draft.url,
-          section: draft.section || 1
+          turn: draft.turn || null, faceMode: draft.faceMode || 'ref'
         });
         draft.originalUrl = draft.originalUrl || draft.url;
         const r4k = await ensure4K(await inlineRemoteImage(upscaledUrl));
@@ -2402,7 +2421,7 @@
           const hd = document.createElement('div');
           const col = draft.section === 2 ? '#ef4444' : '#3b82f6';
           hd.style.cssText = 'grid-column:1/-1; font-weight:800; font-size:13px; padding:6px 10px; border-left:5px solid ' + col + '; color:' + col + '; background:' + (draft.section === 2 ? 'rgba(239,68,68,0.10)' : 'rgba(59,130,246,0.10)') + '; border-radius:6px;' + (i ? ' margin-top:8px;' : '');
-          hd.textContent = draft.section === 2 ? '섹션 2 · 캠페인 무드 컷 (익명 가상 모델 · ' + (draft.sec2Style === 'mask' ? '블랙 마스크' : '측면 · 올림머리') + ' · 얼굴 레퍼런스 미사용)' : '섹션 1 · 기본 컷 (레퍼런스 얼굴 반영)';
+          hd.textContent = draft.section === 2 ? '섹션 2 · 모델 회전 컷 (측면 45° · 측면 90° · 후면 45° · 후면)' : '섹션 1 · 기본 컷 (선택한 구도)';
           grid.appendChild(hd);
         }
         const card = document.createElement('div');
@@ -2431,7 +2450,7 @@
         if (angleObj) {
           const pAng = document.createElement('span');
           pAng.className = 'pill pill-indigo';
-          pAng.textContent = angleObj.label;
+          pAng.textContent = draft.turnLabel ? '모델 회전 · ' + draft.turnLabel : angleObj.label;
           tl.appendChild(pAng);
         }
         card.appendChild(tl);
@@ -2485,7 +2504,7 @@
       $('inspectorStateBadge').textContent = draft.isUpscaled ? '4K Upscaled' : '1K Draft';
       $('inspectorStateBadge').className = 'badge' + (draft.isUpscaled ? ' badge-emerald' : ' badge-zinc');
 
-      const angleLabel = getAngleById(draft.cameraAngle)?.label || '기본 (포즈 구도 유지)';
+      const angleLabel = draft.turnLabel ? '모델 회전 · ' + draft.turnLabel : (getAngleById(draft.cameraAngle)?.label || '기본 (포즈 구도 유지)');
       const rmObj = REALISM_MODES.find(m => m.id === draft.realismMode);
       const realismLabel = draft.realismEnabled ? (rmObj ? rmObj.display : draft.realismMode) : '꺼짐 (표준)';
       const facts = [
@@ -2905,14 +2924,17 @@
           b.disabled = !state.hosiery.enabled;
         });
       };
-      const syncSec2 = () => {
-        $('sec2StyleBox').style.display = state.dualSection ? 'flex' : 'none';
-        document.querySelectorAll('[data-sec2-style]').forEach(b => b.classList.toggle('selected', b.dataset.sec2Style === (state.sec2Style || 'profile')));
+      const FACE_HELP = { ref: '붙여 넣은 얼굴 레퍼런스의 얼굴·헤어·표정을 그대로 반영합니다.', profile: '얼굴 레퍼런스를 보내지 않고, 익명 모델의 옆모습 + 올림머리로 생성합니다.', mask: '얼굴 레퍼런스를 보내지 않고, 블랙 마스크를 쓴 익명 모델로 생성합니다.' };
+      const syncFaceMode = () => {
+        const m = state.faceMode || 'ref';
+        document.querySelectorAll('[data-face-mode]').forEach(b => b.classList.toggle('selected', b.dataset.faceMode === m));
+        $('faceModeHelp').textContent = FACE_HELP[m];
       };
-      document.querySelectorAll('[data-sec2-style]').forEach(b => b.addEventListener('click', () => { state.sec2Style = b.dataset.sec2Style; syncSec2(); saveUiSettings(); }));
-      syncSec2();
+      $('faceModeBox').addEventListener('click', (e) => e.stopPropagation());
+      document.querySelectorAll('[data-face-mode]').forEach(b => b.addEventListener('click', () => { state.faceMode = b.dataset.faceMode; syncFaceMode(); saveUiSettings(); }));
+      syncFaceMode();
       $('dualSectionToggle').checked = !!state.dualSection;
-      $('dualSectionToggle').addEventListener('change', (e) => { state.dualSection = e.target.checked; syncSec2(); saveUiSettings(); showToast(state.dualSection ? '섹션 1 + 섹션 2 동시 생성 ON (장수 2배)' : '섹션 2 OFF'); });
+      $('dualSectionToggle').addEventListener('change', (e) => { state.dualSection = e.target.checked; saveUiSettings(); showToast(state.dualSection ? '섹션 2 ON — 모델 회전 4컷 추가 생성' : '섹션 2 OFF'); });
       $('hosieryBox').addEventListener('click', (e) => e.stopPropagation());
       $('hosieryToggle').addEventListener('change', (e) => { state.hosiery.enabled = e.target.checked; syncHosieryUi(); saveUiSettings(); });
       document.querySelectorAll('[data-hosiery-denier]').forEach(b => b.addEventListener('click', () => {
