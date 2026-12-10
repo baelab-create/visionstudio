@@ -516,6 +516,10 @@
             <div style="font-size:10px; color:var(--muted); margin-top:3px;">Ctrl+V 붙여넣기 / 드래그 &amp; 드롭 지원</div>
           </div>
           <input type="file" id="fileInput1" accept="image/*" style="display:none;" />
+          <label id="faceAwayBox" style="display:flex; gap:8px; align-items:flex-start; margin-top:8px; padding:8px 9px; border:1px solid var(--border); border-radius:9px; background:var(--panel-2); cursor:pointer; font-size:11.5px; line-height:1.45;">
+            <input type="checkbox" id="faceAwayToggle" style="margin-top:2px;">
+            <span><b>고개 돌림 · 얼굴 가림 컷</b><br><span style="opacity:.75;">정면 대신 고개를 옆·뒤로 돌리고 머리카락이 얼굴을 가려 얼굴이 식별되지 않는 컷 (헤어·피부톤만 레퍼런스 반영)</span></span>
+          </label>
         </div>
 
         <!-- Slot 2 -->
@@ -1220,7 +1224,7 @@
     function saveUiSettings() {
       try {
         localStorage.setItem(UI_SETTINGS_KEY, JSON.stringify({
-          ratio: state.ratio, cameraAngles: state.cameraAngles, realism: state.realism, prompt: state.prompt, hosiery: state.hosiery, dualSection: !!state.dualSection
+          ratio: state.ratio, cameraAngles: state.cameraAngles, realism: state.realism, prompt: state.prompt, hosiery: state.hosiery, dualSection: !!state.dualSection, faceAway: !!state.faceAway
         }));
       } catch {}
     }
@@ -1234,6 +1238,7 @@
         if (!REALISM_MODES.some(m => m.id === state.realism.mode)) state.realism.mode = 'iphone_14_pro_closeup';
         if (typeof v.prompt === 'string') state.prompt = v.prompt;
         state.dualSection = !!v.dualSection;
+        state.faceAway = !!v.faceAway;
         if (v.hosiery && typeof v.hosiery === 'object') state.hosiery = { enabled: v.hosiery.enabled !== false, color: HOSIERY_COLORS[v.hosiery.color] ? v.hosiery.color : 'black', denier: v.hosiery.denier === '15' ? '15' : '5' };
 
       } catch {}
@@ -1955,7 +1960,8 @@
       if (bg) roles.push('image #' + bg + ' = BACKGROUND only');
       if (base) roles.push('image #' + base + ' = the draft photo to re-render');
       if (roles.length) L.push('IMAGE ROLES: ' + roles.join('; ') + '.');
-      if (face) L.push('1) FACE — highest priority. The woman is the exact person in image #' + face + ': same face shape and width, forehead, eye shape/size/spacing and eyelid type, eyebrows, nose bridge/tip/width, lip shape and thickness, cheekbones, jawline and chin, skin tone, moles, apparent age, and the same hairstyle (length, cut, parting/bangs, colour). Do not beautify, slim, enlarge the eyes or replace it with a generic model face. Never take any facial feature or hair from the other images — ignore the faces in them completely. Keep the face sharp and clearly recognizable even though the full body is in frame. Expression: natural, relaxed and lifelike (not stiff, not doll-like).');
+      if (face && state.faceAway && !base) L.push('1) HEAD — highest priority. Take only the hairstyle (length, cut, colour), skin tone and apparent adult age from image #' + face + '. Her head is turned well away from the camera (about 90° to the side or further, toward the far shoulder) with the chin slightly down, and her loose hair falls forward across the cheek and face, so the face is hidden: at most the jawline, an ear or the tip of the nose is glimpsed between strands. The eyes and the full face are never visible and she is not identifiable. The head turn must look natural and relaxed, with a realistic neck line, whatever the camera angle.');
+      else if (face) L.push('1) FACE — highest priority. The woman is the exact person in image #' + face + ': same face shape and width, forehead, eye shape/size/spacing and eyelid type, eyebrows, nose bridge/tip/width, lip shape and thickness, cheekbones, jawline and chin, skin tone, moles, apparent age, and the same hairstyle (length, cut, parting/bangs, colour). Do not beautify, slim, enlarge the eyes or replace it with a generic model face. Never take any facial feature or hair from the other images — ignore the faces in them completely. Keep the face sharp and clearly recognizable even though the full body is in frame. Expression: natural, relaxed and lifelike (not stiff, not doll-like).');
       if (!base) {
         if (angle) L.push('2) CAMERA — must be visibly this angle: ' + angle.promptDirective.replace('CAMERA SPEC (follow numerically): ', '') + (pose ? ' Ignore the camera position and crop of image #' + pose + '.' : ''));
         L.push('3) FRAMING — always full body: the entire woman is inside the picture from the top of the hair to both hands with all fingers and both feet with all toes; nothing cropped by the frame edges; small margin above the head and below the toes. If tight, move the camera back instead of cropping. Natural anatomy: five fingers per hand, five toes per foot.');
@@ -1969,7 +1975,7 @@
           : 'a clean bright neutral studio.'));
         L.push('8) LOOK — ' + ctx.realismPrompt);
         if (ctx.hasTextGuide) L.push('NOTES FROM THE USER: ' + ctx.trimmedPrompt);
-        if (ctx.section === 2) L.push('9) CAMPAIGN MOOD — this frame is the hero image of a premium adult lingerie brand campaign (boudoir editorial). She is clearly an adult woman, confident and alluring: direct eye contact with the camera, relaxed self-assured expression with softly parted lips, chin slightly lifted. Within the pose above, refine the body line to flatter the garment: weight on one hip, gentle S-curve, long extended legs, relaxed graceful hands. Keep the same room but give the light a warm, soft, directional evening mood with gentle shadows that sculpt the figure and show the fabric, lace and sheer textures of the product. Intimate, luxurious, tasteful; the garments and their coverage stay exactly as in the outfit photo.');
+        if (ctx.section === 2) L.push('9) CAMPAIGN MOOD — this frame is the hero image of a premium adult lingerie brand campaign (boudoir editorial). She is clearly an adult woman, confident and alluring: ' + (state.faceAway ? 'head turned away as described in 1), relaxed self-assured posture.' : 'direct eye contact with the camera, relaxed self-assured expression with softly parted lips, chin slightly lifted.') + ' Within the pose above, refine the body line to flatter the garment: weight on one hip, gentle S-curve, long extended legs, relaxed graceful hands. Keep the same room but give the light a warm, soft, directional evening mood with gentle shadows that sculpt the figure and show the fabric, lace and sheer textures of the product. Intimate, luxurious, tasteful; the garments and their coverage stay exactly as in the outfit photo.');
         L.push(ctx.variation);
       } else if (buildGrokHosiery()) {
         L.push('Keep the hosiery exactly as in the draft, with finer real nylon detail. ' + buildGrokHosiery());
@@ -2863,6 +2869,9 @@
           b.disabled = !state.hosiery.enabled;
         });
       };
+      $('faceAwayBox').addEventListener('click', (e) => e.stopPropagation());
+      $('faceAwayToggle').checked = !!state.faceAway;
+      $('faceAwayToggle').addEventListener('change', (e) => { state.faceAway = e.target.checked; saveUiSettings(); showToast(state.faceAway ? '고개 돌림 · 얼굴 가림 컷 ON' : '얼굴 가림 OFF — 얼굴 레퍼런스 그대로 반영'); });
       $('dualSectionToggle').checked = !!state.dualSection;
       $('dualSectionToggle').addEventListener('change', (e) => { state.dualSection = e.target.checked; saveUiSettings(); showToast(state.dualSection ? '섹션 1 + 섹션 2 동시 생성 ON (장수 2배)' : '섹션 2 OFF'); });
       $('hosieryBox').addEventListener('click', (e) => e.stopPropagation());
