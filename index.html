@@ -1977,7 +1977,7 @@
         project: {
           purpose: 'Lookbook / product-detail-page photography for an adult women\'s lingerie and apparel brand',
           hero_product: 'the lingerie and garments worn by the model — they must be shown clearly and accurately',
-          model: 'one adult woman (the brand\'s virtual model), professional fashion model',
+          model: 'one adult woman (the brand\'s virtual model), professional fashion model' + (faceMode === 'profile' ? '. FACELESS MODEL: her face is not shown in this picture — strict side profile with an updo and loose strands hiding the face' : faceMode === 'mask' ? '. FACE-COVERED MODEL: her face is not revealed in this picture — a black face mask covers the nose, mouth, cheeks and chin' : ''),
           output: base ? 'the same photograph re-rendered at maximum resolution' : 'ONE photorealistic photograph of ONE woman'
         },
         image_roles: roles,
@@ -1989,7 +1989,7 @@
         if (hosiery) J.hosiery = 'Keep the hosiery exactly as in the draft, with finer real nylon detail. ' + hosiery;
         return JSON.stringify(J, null, 1);
       }
-      if (faceMode === 'mask') J.head = { direction: 'toward the camera or a slight three-quarter turn', identity: 'an anonymous virtual adult model with a generic invented face — no face reference is used for this picture',
+      if (faceMode === 'mask') J.head = { direction: 'toward the camera or a slight three-quarter turn', face_visible: false, face_covering: 'black face mask — the face below the eyes is never shown', identity: 'an anonymous virtual adult model with a generic invented face — no face reference is used for this picture',
         mask: 'She wears a plain matte BLACK fabric face mask (seamless ear-loop fashion mask) that fully covers the nose, mouth, cheeks and chin, fitting snugly from the bridge of the nose to under the chin. The mask stays on and correctly positioned; no logo or pattern on it.',
         hair: 'Long straight dark brown hair worn down with a natural parting, some strands falling along the sides of the face.',
         rule: 'Only the eyes, eyebrows and forehead are visible above the mask, with a calm natural gaze. Natural fair skin tone consistent over the whole body.' };
