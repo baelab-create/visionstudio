@@ -561,19 +561,23 @@
           <input type="file" id="fileInput3" accept="image/*" style="display:none;" />
           <div id="hosieryBox" style="margin-top:8px; padding:8px 9px; border:1px solid var(--border); border-radius:9px; background:var(--panel-2); display:flex; flex-direction:column; gap:7px;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-              <span style="font-weight:800; font-size:12px;">스타킹 강화 <span style="color:#fb7185;">· 15D 시스루 (중요)</span></span>
+              <span style="font-weight:800; font-size:12px;">스타킹 강화 <span style="color:#fb7185;">· 초시스루 질감 디테일</span></span>
               <div style="display:flex; border:1px solid var(--border-strong); border-radius:8px; overflow:hidden;">
                 <button type="button" id="hosieryOnBtn" style="padding:5px 12px; font-size:11px; font-weight:800;">ON</button>
                 <button type="button" id="hosieryOffBtn" style="padding:5px 12px; font-size:11px; font-weight:800;">OFF</button>
               </div>
               <input type="checkbox" id="hosieryToggle" style="display:none;" />
             </div>
+            <div id="hosieryDenierRow" class="grid-2" style="gap:6px;">
+              <button type="button" class="choice-btn center" data-hosiery-denier="5">5D 초시스루</button>
+              <button type="button" class="choice-btn center" data-hosiery-denier="15">15D 시스루</button>
+            </div>
             <div id="hosieryColorRow" class="grid-3" style="gap:6px;">
               <button type="button" class="choice-btn center" data-hosiery-color="black">블랙</button>
               <button type="button" class="choice-btn center" data-hosiery-color="white">화이트</button>
               <button type="button" class="choice-btn center" data-hosiery-color="nude">살색</button>
             </div>
-            <div style="font-size:10px; color:var(--muted);">켜면 모든 생성에 적용: 다리 전체로 피부가 뚜렷하게 비치는 15D · 고운 나일론 질감(광택 없음, 무광) · 발끝 보강부 디테일</div>
+            <div style="font-size:10px; color:var(--muted);">켜면 모든 생성에 적용: 윤곽선이 진해지는 투명도 변화 · 세로 니트 결 · 무광 · 발끝 보강 캡 · 팬티부 경계선</div>
           </div>
         </div>
 
@@ -1009,7 +1013,7 @@
       backgroundImage: EMBEDDED_STUDIO_DATA.backgrounds[0]?.url || null,
       customBackgroundImage: null,
       cameraAngles: [],
-      hosiery: { enabled: true, color: 'black' },
+      hosiery: { enabled: true, color: 'black', denier: '5' },
       ratio: '4:5',
       prompt: '한국 20대 여성 모델, 자연스러운 미소, 세련된 포트레이트',
       realism: {
@@ -1285,13 +1289,13 @@
         if (v.realism && typeof v.realism === 'object') state.realism = { ...state.realism, ...v.realism };
         if (!REALISM_MODES.some(m => m.id === state.realism.mode)) state.realism.mode = 'iphone_14_pro_closeup';
         if (typeof v.prompt === 'string') state.prompt = v.prompt;
-        if (v.hosiery && typeof v.hosiery === 'object') state.hosiery = { enabled: v.hosiery.enabled !== false, color: HOSIERY_COLORS[v.hosiery.color] ? v.hosiery.color : 'black' };
+        if (v.hosiery && typeof v.hosiery === 'object') state.hosiery = { enabled: v.hosiery.enabled !== false, color: HOSIERY_COLORS[v.hosiery.color] ? v.hosiery.color : 'black', denier: v.hosiery.denier === '15' ? '15' : '5' };
 
       } catch {}
     }
 
     // ── 검은 스타킹 디테일 지침 ──
-    // 스타킹 색상별 사양 (두께는 항상 15D 시스루)
+    // 스타킹 색상별 사양 (두께는 5D/15D 선택)
     const HOSIERY_COLORS = {
       black: { ko: '블랙', en: 'BLACK', not: '',
         veil: 'skin seen through a light smoky-black veil',
@@ -1306,24 +1310,30 @@
         edge: 'the outer contours show a deeper caramel-beige tint where the nylon overlaps at a grazing angle, plus a visible fine matte knit texture (no shine)',
         toe: 'a clearly visible DARKER BEIGE / light-brown reinforced toe box with a seam line across the toes — the key cue that proves nude pantyhose are worn' }
     };
+    function hosieryDenierLabel() { return (state.hosiery && state.hosiery.denier === '15') ? '15D' : '5D'; }
     function buildHosieryDirective() {
       if (!state.hosiery || !state.hosiery.enabled) return '';
       const c = HOSIERY_COLORS[state.hosiery.color] || HOSIERY_COLORS.black;
+      const D = hosieryDenierLabel();
+      const sheer = D === '5D'
+        ? '5 denier — the thinnest "barely there" grade: roughly 80–90% of the skin tone shows through, the nylon reads only as a faint tinted film over the skin (sheer black looks like a warm smoky brown-gray over skin, never pure black)'
+        : '15 denier ultra-sheer: roughly 60–70% of the skin tone shows through, a light tinted veil over the skin';
       return [
-        'MANDATORY HOSIERY — 15D ULTRA-SHEER ' + c.en + ' PANTYHOSE (CRITICAL, garment-accuracy only):',
+        'MANDATORY HOSIERY — ' + D + ' ULTRA-SHEER ' + c.en + ' PANTYHOSE (CRITICAL, garment-accuracy only; render like a real macro product photograph of hosiery, not like body paint):',
         c.not,
-        '(a) Denier & transparency: ALWAYS 15 denier ULTRA-SHEER ' + c.en + ' pantyhose on both legs, REGARDLESS of the hosiery shown in any reference image (if a reference shows a different color, thicker/opaque or no hosiery, replace it with 15D sheer ' + c.en + '; keep every other garment as referenced). The skin is CLEARLY visible through the nylon over the whole leg — thighs, knees, shins and the tops of the feet read as ' + c.veil + '; ' + c.edge + '. NEVER render opaque, thick or solid-colored tights.',
-        '(b) Stretch-dependent transparency gradient: where the nylon stretches (kneecaps, front of the shins, tops of the feet, bent joints) it becomes even more transparent; where it bunches or wraps around the sides it looks denser. Render this gradient physically, NOT as flat paint and NOT as glossy latex.',
-        '(c) Surface: FULLY MATTE fine-knit nylon — the delicate micro-knit mesh texture must be clearly visible across the legs and feet (especially in sharp/close areas), like a fine soft fabric. ABSOLUTELY NO sheen, NO gloss, NO satin shine, NO specular highlight streaks on shins, calves, knees or feet; no wet-look, no shimmer, no fishnet, no pattern. Light falls on it softly and diffusely.',
-        '(d) Toe and foot detail: a REINFORCED TOE — ' + c.toe + ' covering the toes with a visible horizontal toe seam line across the top of the toes, the individual toe shapes softly visible through the nylon; follow the reference for heel reinforcement. The feet are in stockings only, no shoes unless the reference shows shoes.',
-        '(e) Fit: tight second-skin fit with natural micro-wrinkles only at the ankles and the bend of the knees/insteps; no sagging, no runs/ladders, no snags.',
-        '(f) Waistband/top edge and how far up the hosiery goes must follow the reference (pantyhose vs. thigh-high); never invent lace tops or garters.'
+        '(a) Denier & transparency: ALWAYS ' + sheer + ', on both legs, REGARDLESS of the hosiery shown in any reference image (if a reference shows a different color, thicker/opaque or no hosiery, replace it with ' + D + ' sheer ' + c.en + '; keep every other garment as referenced). Thighs, knees, shins and the tops of the feet read as ' + c.veil + '. NEVER render opaque, thick or solid-colored tights.',
+        '(b) Edge-darkening (most important realism cue): because the knit is seen edge-on at the sides of a rounded limb, the color density rises smoothly toward every silhouette edge — ' + c.edge + ', as a thin continuous contour line that fades inward over 1–2 cm, while the surface facing the camera (center of thigh, kneecap, shin, top of the foot) is the most transparent. Each leg must show this center-light / edge-dense gradient, also where one leg overlaps the other (double layer = visibly denser).',
+        '(c) Knit micro-texture: real circular-knit nylon — extremely fine lengthwise micro-striations (hair-thin vertical wales running along the leg) and a tiny regular mesh grain visible wherever the image is sharp; slight natural unevenness of density (faint lengthwise streaks, subtly denser bands), NOT a perfectly uniform digital tint. Where the fabric stretches over the kneecap, shin bone, ankle bone and tendons the mesh opens and gets lighter; in the hollow behind the knee, at the ankle and at the instep it gathers into a few fine hair-thin crease lines.',
+        '(d) Surface light: FULLY MATTE, dry, soft fabric. ABSOLUTELY NO gloss, NO satin shine, NO specular highlight streaks, no wet look, no shimmer, no fishnet, no pattern. Light is absorbed softly; the form of the leg is shown only by the transparency gradient and soft shading.',
+        '(e) Reinforced toe: a clearly darker, dense, almost opaque toe cap covering ONLY the toes (' + c.toe + '), ending in a crisp, slightly curved boundary line across the base of the toes — sheer foot above that line, dense cap below it; the individual toe shapes and toenails are only faintly visible through the cap; a fine toe seam runs along the tip. The sole and heel are slightly denser than the instep, with a subtle rounded heel reinforcement patch. The feet are in stockings only, no shoes unless the reference shows shoes.',
+        '(f) Panty/brief section (only where visible in the frame): a noticeably denser, darker knitted brief zone from the waistband down to the top of the thighs, with a clean horizontal or gently curved boundary line where it changes into the sheer leg, and a fine center seam; plain flat waistband. Never invent lace tops, garters or patterns.',
+        '(g) Fit: tight second-skin fit; no sagging, no runs/ladders, no snags, no holes.'
       ].filter(Boolean).join(' ');
     }
     function hosieryColorOverrideNote() {
       if (!state.hosiery || !state.hosiery.enabled) return '';
       const c = HOSIERY_COLORS[state.hosiery.color] || HOSIERY_COLORS.black;
-      return ' EXCEPTION — HOSIERY: whatever stockings/pantyhose appear in this photo, the generated model wears 15D sheer ' + c.en + ' pantyhose instead (see MANDATORY HOSIERY).';
+      return ' EXCEPTION — HOSIERY: whatever stockings/pantyhose appear in this photo, the generated model wears ' + hosieryDenierLabel() + ' sheer ' + c.en + ' pantyhose instead (see MANDATORY HOSIERY).';
     }
 
     function setSlotImage(slotNum, dataUrl) {
@@ -1949,7 +1959,7 @@
       const headerText = [
         isUpscale ? '### 4K ULTRA-RESOLUTION UPSCALE & IDENTITY LOCK ###' : '### COMMERCIAL FASHION LOOKBOOK — STRICT IDENTITY CONTINUITY ###',
         hasFace ? '- [PRIORITY #1 IDENTITY LOCK]: The sole person MUST be the exact model from REFERENCE 1 (exact face + hairstyle).' : '',
-        (state.hosiery && state.hosiery.enabled) ? '- [HOSIERY COLOR — MUST]: 15D sheer ' + (HOSIERY_COLORS[state.hosiery.color] || HOSIERY_COLORS.black).en + ' pantyhose on both legs. ' + ((HOSIERY_COLORS[state.hosiery.color] || {}).not || '') : '',
+        (state.hosiery && state.hosiery.enabled) ? '- [HOSIERY COLOR — MUST]: ' + hosieryDenierLabel() + ' sheer ' + (HOSIERY_COLORS[state.hosiery.color] || HOSIERY_COLORS.black).en + ' pantyhose on both legs. ' + ((HOSIERY_COLORS[state.hosiery.color] || {}).not || '') : '',
         selectedAngle ? '- [PRIORITY #2 CAMERA ANGLE — MUST BE VISIBLY DISTINCT]: ' + selectedAngle.promptDirective + ' Follow the camera height, pitch, lens and framing numbers literally. Do NOT fall back to a generic eye-level medium shot and do NOT copy the camera setup of any reference photo.' : '',
         !hasPose && hasTextGuide ? '- [TEXT-DRIVEN POSE GUIDE]: No pose image provided. Strictly follow the User Text Guide for pose/action: "' + trimmedPrompt + '".' : '',
         !hasOutfit && hasTextGuide ? '- [TEXT-DRIVEN OUTFIT GUIDE]: No outfit image provided. Strictly follow the User Text Guide for garments/styling: "' + trimmedPrompt + '".' : ''
@@ -2128,7 +2138,9 @@
       const picked = imgs.length <= 3 ? imgs : [imgs[0], ...imgs.slice(-2)];
       const refs = picked.map(item => ({ type: 'image_url', url: item.dataUrl }));
       const url = refs.length ? 'https://api.x.ai/v1/images/edits' : 'https://api.x.ai/v1/images/generations';
-      const prompt = bundle.flatPrompt.length > 7500 ? bundle.flatPrompt.slice(-7500) : bundle.flatPrompt;
+      // 길이 초과 시: 체크리스트에 같은 규칙이 반복되므로 시스템 지침부터 생략 (얼굴 고정·구도·스타킹 지시는 유지)
+      const compact = bundle.headerText + '\n\n' + bundle.checklistText;
+      const prompt = bundle.flatPrompt.length <= 7500 ? bundle.flatPrompt : (compact.length <= 7500 ? compact : compact.slice(-7500));
       const build = (minimal, noRes) => {
         const body = { model, prompt };
         if (size === '4K' && !noRes) body.resolution = '2k';  // xAI 최대 해상도 2k
@@ -3033,6 +3045,11 @@
         $('hosieryOffBtn').style.color = on ? 'var(--muted)' : '#fff';
         $('hosieryBox').style.borderColor = state.hosiery.enabled ? 'rgba(99,102,241,0.55)' : 'var(--border)';
         $('hosieryColorRow').style.opacity = state.hosiery.enabled ? '1' : '0.4';
+        $('hosieryDenierRow').style.opacity = state.hosiery.enabled ? '1' : '0.4';
+        document.querySelectorAll('[data-hosiery-denier]').forEach(b => {
+          b.classList.toggle('selected', b.dataset.hosieryDenier === (state.hosiery.denier === '15' ? '15' : '5'));
+          b.disabled = !state.hosiery.enabled;
+        });
         document.querySelectorAll('[data-hosiery-color]').forEach(b => {
           b.classList.toggle('selected', b.dataset.hosieryColor === state.hosiery.color);
           b.disabled = !state.hosiery.enabled;
@@ -3040,6 +3057,9 @@
       };
       $('hosieryBox').addEventListener('click', (e) => e.stopPropagation());
       $('hosieryToggle').addEventListener('change', (e) => { state.hosiery.enabled = e.target.checked; syncHosieryUi(); saveUiSettings(); });
+      document.querySelectorAll('[data-hosiery-denier]').forEach(b => b.addEventListener('click', () => {
+        state.hosiery.denier = b.dataset.hosieryDenier; syncHosieryUi(); saveUiSettings();
+      }));
       $('hosieryOnBtn').addEventListener('click', () => { state.hosiery.enabled = true; syncHosieryUi(); saveUiSettings(); showToast('스타킹 강화 ON'); });
       $('hosieryOffBtn').addEventListener('click', () => { state.hosiery.enabled = false; syncHosieryUi(); saveUiSettings(); showToast('스타킹 강화 OFF — 의상 레퍼런스 그대로 따름'); });
       document.querySelectorAll('[data-hosiery-color]').forEach(b => b.addEventListener('click', () => {
