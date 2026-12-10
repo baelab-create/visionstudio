@@ -698,10 +698,10 @@
         </label>
         <div id="generateActions" style="display:flex; flex-direction:column; gap:8px;">
           <button type="button" id="primaryGenBtn" class="btn btn-primary" style="width:100%; padding:13px; font-size:13px; font-weight:800;">
-            3가지 Draft 제안 생성 (1K)
+            3가지 Draft 제안 생성 (2K)
           </button>
           <button type="button" id="secondaryGenBtn" class="btn" style="width:100%; padding:9px;">
-            1장 빠른 생성 (1K · 분당 한도 안심)
+            1장 빠른 생성 (2K · 분당 한도 안심)
           </button>
           <div id="batchHint" style="display:none; text-align:center; font-size:10px; color:var(--muted);"></div>
         </div>
@@ -769,9 +769,9 @@
               </div>
               <div class="preview-bar">
                 <div style="display:flex; align-items:center; gap:8px;">
-                  <span id="inspectorSizeBadge" class="badge">1K 해상도</span>
+                  <span id="inspectorSizeBadge" class="badge">2K 해상도</span>
                   <span id="inspectorRatioText" style="color:var(--muted);">비율 4:5</span>
-                  <span id="inspectorCompareBadge" class="badge badge-amber" style="display:none;">1K 원본 비교 중</span>
+                  <span id="inspectorCompareBadge" class="badge badge-amber" style="display:none;">2K 원본 비교 중</span>
                 </div>
                 <button type="button" id="loupeToggleBtn" class="btn" style="padding:5px 10px; font-size:11px;">모공/질감 돋보기</button>
               </div>
@@ -780,7 +780,7 @@
             <div style="display:flex; flex-direction:column; gap:12px;">
               <div class="section-head">
                 <h3 style="font-size:16px; font-weight:800;">선택된 드래프트 상세</h3>
-                <span id="inspectorStateBadge" class="badge badge-zinc">1K Draft</span>
+                <span id="inspectorStateBadge" class="badge badge-zinc">2K Draft</span>
               </div>
               <a id="inspectorDownloadLink" class="btn btn-primary" style="width:100%; padding:13px; font-size:14px; font-weight:800; flex-direction:column; gap:2px;" href="#" download="image.png">
                 이미지 다운로드
@@ -788,8 +788,8 @@
               <div id="inspectorFacts" class="fact-sheet"></div>
 
               <div id="compareBox" style="display:none; align-items:center; justify-content:space-between; padding:10px 12px; border-radius:12px; background:var(--panel); border:1px solid var(--border); font-size:12px;">
-                <span>1K vs 4K 전후 비교</span>
-                <button type="button" id="compareToggleBtn" class="btn" style="padding:5px 10px; font-size:11px;">1K 원본 보기</button>
+                <span>2K vs 4K 전후 비교</span>
+                <button type="button" id="compareToggleBtn" class="btn" style="padding:5px 10px; font-size:11px;">2K 원본 보기</button>
               </div>
 
               <div style="display:flex; flex-direction:column; gap:8px;">
@@ -1596,14 +1596,14 @@
         hint.textContent = '선택한 ' + count + '개의 구도별로 각 1장씩 순차 생성됩니다.';
       } else if (count === 1) {
         const a = getAngleById(state.cameraAngles[0]);
-        pBtn.textContent = '선택 구도 1장 생성 (' + (a ? a.label : '') + ' · 1K)';
+        pBtn.textContent = '선택 구도 1장 생성 (' + (a ? a.label : '') + ' · 2K)';
         sBtn.style.display = 'inline-flex';
-        sBtn.textContent = '이 구도로 3가지 Draft 생성 (1K)';
+        sBtn.textContent = '이 구도로 3가지 Draft 생성 (2K)';
         hint.style.display = 'none';
       } else {
-        pBtn.textContent = '3가지 Draft 제안 생성 (1K)';
+        pBtn.textContent = '3가지 Draft 제안 생성 (2K)';
         sBtn.style.display = 'inline-flex';
-        sBtn.textContent = '1장 빠른 생성 (1K · 분당 한도 안심)';
+        sBtn.textContent = '1장 빠른 생성 (2K · 분당 한도 안심)';
         hint.style.display = 'none';
       }
     }
@@ -1727,7 +1727,7 @@
       const dateStr = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate());
       const timeStr = p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
       const seqStr = p2(Math.max(1, orderIdx + 1));
-      const sizeStr = draft.size || '1K';
+      const sizeStr = draft.size || '2K';
       const segs = [dateStr, timeStr, seqStr, sizeStr];
 
       const angleObj = getAngleById(draft.cameraAngle);
@@ -2038,7 +2038,7 @@
         const refs = picked.map(item => ({ type: 'image_url', url: item.dataUrl }));
         const url = refs.length ? 'https://api.x.ai/v1/images/edits' : 'https://api.x.ai/v1/images/generations';
         const body = { model, prompt: buildGrokPrompt(bundle.ctx, picked, dropped), response_format: 'b64_json' };
-        if (!noRes) body.resolution = size === '4K' ? '2k' : '1k';  // 초안 1k, 업스케일은 xAI 최대 2k
+        if (!noRes) body.resolution = '2k';  // 초안·업스케일 모두 xAI 최대 해상도 2k (거절되면 해상도 지정 없이 재시도)
         if (!minimal && !noQuality) body.quality = 'high';  // 지정하지 않으면 낮은 품질로 생성될 수 있음
         if (!minimal) { body.n = 1; body.aspect_ratio = xaiRatio; }
         if (refs.length === 1) body.image = refs[0];
@@ -2219,7 +2219,7 @@
           const angleLabel = (state.dualSection ? '[섹션 ' + section + '] ' : '') + (turnObj ? turnObj.label : (getAngleById(angleId)?.label || 'Draft #' + (i + 1)));
           if (abortErr) return;
           state.progressMessage = angleQueue.length === 1
-            ? (angleLabel ? angleLabel + ' (1K) 생성 중...' : model + '로 1K 이미지 생성 중...')
+            ? (angleLabel ? angleLabel + ' (2K) 생성 중...' : model + '로 2K 이미지 생성 중...')
             : '동시 ' + CONCURRENCY + '장씩 병렬 생성 중 · 완료 ' + doneCount + '/' + angleQueue.length;
           renderStage();
           renderGenerateButtons();
@@ -2229,14 +2229,14 @@
           try {
             let imgUrl;
             try {
-              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: turnId ? 0 : i, size: '1K', baseDraftForUpscale: null, turn: turnId });
+              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: turnId ? 0 : i, size: '2K', baseDraftForUpscale: null, turn: turnId });
             } catch (firstErr) {
               const m = String(firstErr?.message || firstErr);
               if (/moderation/i.test(m) || !/429|500|502|503|504|overload|rate.?limit|quota exceeded per minute|unavailable|timeout|temporar|이미지 데이터를 찾지/i.test(m)) throw firstErr;
               state.progressMessage = (angleLabel || 'Draft #' + (i + 1)) + ' 일시 오류 → 4초 후 자동 재시도...';
               renderStage();
               await new Promise(r => setTimeout(r, 4000));
-              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: turnId ? 0 : i, size: '1K', baseDraftForUpscale: null, turn: turnId });
+              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: turnId ? 0 : i, size: '2K', baseDraftForUpscale: null, turn: turnId });
             }
 
             imgUrl = await inlineRemoteImage(imgUrl);
@@ -2250,7 +2250,7 @@
               url: imgUrl,
               originalUrl: null,
               ratio: state.ratio,
-              size: '1K',
+              size: '2K',
               isUpscaled: false,
               isUpscaling: false,
               cameraAngle: angleId,
@@ -2383,7 +2383,7 @@
       if (!hasContent) return;
 
       const slotCount = state.isGenerating ? state.progressTotal : Math.max(1, state.drafts.length);
-      $('draftsTitle').textContent = '생성된 드래프트 (' + (state.drafts.length > 0 ? state.drafts.length + '장' : slotCount + '장 예정') + ' · 1K)';
+      $('draftsTitle').textContent = '생성된 드래프트 (' + (state.drafts.length > 0 ? state.drafts.length + '장' : slotCount + '장 예정') + ' · 2K)';
 
       const progInline = $('genProgressInline');
       progInline.style.display = state.isGenerating ? 'inline' : 'none';
@@ -2495,14 +2495,14 @@
       if (!state.loupeActive) $('inspectorLoupe').style.display = 'none';
 
       $('upscaleOverlay').style.display = draft.isUpscaling ? 'flex' : 'none';
-      $('inspectorSizeBadge').textContent = (state.compareMode && draft.originalUrl) ? '1K 원본' : (draft.size + ' 해상도');
+      $('inspectorSizeBadge').textContent = (state.compareMode && draft.originalUrl) ? '2K 원본' : (draft.size + ' 해상도');
       $('inspectorSizeBadge').className = 'badge' + (draft.size === '4K' && !state.compareMode ? ' badge-emerald' : '');
       $('inspectorRatioText').textContent = '비율 ' + draft.ratio;
       $('inspectorCompareBadge').style.display = (state.compareMode && draft.originalUrl) ? 'inline-flex' : 'none';
       $('loupeToggleBtn').textContent = state.loupeActive ? '돋보기 끄기' : '모공/질감 돋보기';
       $('loupeToggleBtn').className = 'btn' + (state.loupeActive ? ' btn-primary' : '');
 
-      $('inspectorStateBadge').textContent = draft.isUpscaled ? '4K Upscaled' : '1K Draft';
+      $('inspectorStateBadge').textContent = draft.isUpscaled ? '4K Upscaled' : '2K Draft';
       $('inspectorStateBadge').className = 'badge' + (draft.isUpscaled ? ' badge-emerald' : ' badge-zinc');
 
       const angleLabel = draft.turnLabel ? '모델 회전 · ' + draft.turnLabel : (getAngleById(draft.cameraAngle)?.label || '기본 (포즈 구도 유지)');
@@ -2531,7 +2531,7 @@
 
       const hasCompare = Boolean(draft.isUpscaled && draft.originalUrl);
       $('compareBox').style.display = hasCompare ? 'flex' : 'none';
-      $('compareToggleBtn').textContent = state.compareMode ? '4K 결과 보기' : '1K 원본 보기';
+      $('compareToggleBtn').textContent = state.compareMode ? '4K 결과 보기' : '2K 원본 보기';
 
       $('upscaleBtn').style.display = draft.isUpscaled ? 'none' : 'inline-flex';
       $('upscaleBtn').disabled = draft.isUpscaling || state.isGenerating || state.isUpscaling;
@@ -2544,7 +2544,7 @@
       dlLink.title = '파일명: ' + fname;
       dlLink.textContent = '';
       dlLink.className = 'btn ' + (draft.isUpscaled ? 'btn-emerald' : 'btn-primary');
-      const dlMain = document.createElement('span'); dlMain.textContent = draft.isUpscaled ? '⬇ 4K 고해상도 다운로드' : '⬇ 1K 이미지 다운로드';
+      const dlMain = document.createElement('span'); dlMain.textContent = draft.isUpscaled ? '⬇ 4K 고해상도 다운로드' : '⬇ 2K 이미지 다운로드';
       const dlSub = document.createElement('span'); dlSub.style.fontSize = '10px'; dlSub.style.fontWeight = '500'; dlSub.style.opacity = '0.85'; dlSub.textContent = fname;
       dlLink.appendChild(dlMain); dlLink.appendChild(dlSub);
       dlLink.onclick = (e) => { e.preventDefault(); downloadDraft(draft, idx); };
