@@ -3,11 +3,7 @@
 멀티 AI 모델 패션 화보 & 극사실 스튜디오. 서버 없이 HTML 파일 하나로 실행됩니다.
 
 ## 지원 AI 공급자
-- Google Gemini (직접 연결)
-- OpenRouter (통합 멀티 AI)
-- OpenAI Image API
-- **xAI Grok (Grok Imagine)**: `api.x.ai/v1/images/edits`, `/v1/images/generations`
-- 사용자 지정 OpenAI 호환 API
+- xAI Grok (Grok Imagine) 전용
 
 ## 사용법
 1. `index.html`을 브라우저로 엽니다 (또는 GitHub Pages 주소).

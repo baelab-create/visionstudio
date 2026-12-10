@@ -705,11 +705,11 @@
           <div class="empty-icon">📷</div>
           <h2 style="font-size:19px; font-weight:800; color:#fff;">VisionStudio Standalone 준비 완료</h2>
           <p style="font-size:12px; line-height:1.6;">
-            상단 <b>[AI 모델 · API 연결 설정]</b>에서 사용할 AI 모델(Google Gemini, OpenAI, OpenRouter, xAI Grok, 사용자 지정 API)의 키를 연결한 뒤,
+            상단 <b>[AI 모델 · API 연결 설정]</b>에서 사용할 xAI Grok API 키를 연결한 뒤,
             좌측 <b>1. Main Model Face</b>를 등록해 바로 이미지를 생성하세요.
           </p>
           <div class="empty-features">
-            <div><strong style="color:#a5b4fc;">●</strong> 멀티 AI 모델 API 자유 연결</div>
+            <div><strong style="color:#a5b4fc;">●</strong> xAI Grok 전용 최적화</div>
             <div><strong style="color:#6ee7b7;">●</strong> 12종 구도 중복 선택 일괄 생성</div>
             <div><strong style="color:#fcd34d;">●</strong> 스튜디오 배경 3종 내장</div>
             <div><strong style="color:#5eead4;">●</strong> 4K 업스케일 &amp; 자동 파일명 저장</div>
@@ -809,8 +809,8 @@
     <div class="modal" id="aiModalBox">
       <div class="section-head">
         <div>
-          <h3 style="font-size:16px; font-weight:800;">멀티 AI 모델 · API 연결 설정</h3>
-          <div class="help-text">원하는 AI 공급자를 선택해 API 키와 모델을 연결하세요. (키 정보는 내 PC 브라우저에만 저장)</div>
+          <h3 style="font-size:16px; font-weight:800;">xAI Grok API 연결 설정</h3>
+          <div class="help-text">xAI API 키와 Grok 이미지 모델을 연결하세요. (키 정보는 내 PC 브라우저에만 저장)</div>
         </div>
         <button type="button" id="closeAiModalBtn" class="mini-btn">닫기</button>
       </div>
@@ -835,7 +835,7 @@
 
         <div class="field">
           <label><span>직접 모델 ID 입력 (선택 · 우선 적용)</span></label>
-          <input type="text" id="providerCustomModelInput" class="input" placeholder="비워두면 위 추천 모델 사용 (예: gemini-nano-banana-2.1)" />
+          <input type="text" id="providerCustomModelInput" class="input" placeholder="비워두면 위 추천 모델 사용 (예: grok-imagine-image-2.0)" />
         </div>
 
         <div id="customEndpointFields" style="display:none; flex-direction:column; gap:10px;">
@@ -873,53 +873,6 @@
     };
 
     const PROVIDERS = {
-      gemini: {
-        id: 'gemini',
-        name: 'Google Gemini (직접 연결)',
-        shortName: 'Gemini',
-        sub: '멀티 레퍼런스 얼굴·포즈·의상·배경 최고 호환 · 4K 지원',
-        keyLabel: 'Google Gemini API Key (AIza...)',
-        keyPlaceholder: 'AIzaSy...',
-        defaultModel: 'gemini-nano-banana-2.1',
-        models: [
-          { id: 'gemini-nano-banana-2.1', label: 'gemini-nano-banana-2.1 (최신 고화질 · 1K/4K 추천)' },
-          { id: 'gemini-3-pro-image', label: 'gemini-3-pro-image (고정밀 1K/4K)' },
-          { id: 'gemini-3.1-flash-lite-image', label: 'gemini-3.1-flash-lite-image (초고속 1K)' },
-          { id: 'gemini-2.5-flash-image', label: 'gemini-2.5-flash-image (안정형)' }
-        ],
-        note: 'Google Gemini 공식 REST API는 브라우저에서 직접 CORS 호출을 지원하므로 단독 HTML 파일에서 바로 실행됩니다. (얼굴·포즈·의상·배경 4장 동시 합성 & 4K 업스케일 완벽 지원)'
-      },
-      openrouter: {
-        id: 'openrouter',
-        name: 'OpenRouter (통합 멀티 AI)',
-        shortName: 'OpenRouter',
-        sub: '키 1개로 Gemini · GPT-Image · Flux 등 수십 개 모델 연결',
-        keyLabel: 'OpenRouter API Key (sk-or-v1-...)',
-        keyPlaceholder: 'sk-or-v1-...',
-        defaultModel: 'google/gemini-3-pro-image-preview',
-        models: [
-          { id: 'google/gemini-3-pro-image-preview', label: 'google/gemini-3-pro-image-preview (Gemini 3 Pro Image)' },
-          { id: 'google/gemini-2.5-flash-image-preview', label: 'google/gemini-2.5-flash-image-preview (Gemini 2.5 Flash Image)' },
-          { id: 'openai/gpt-5-image', label: 'openai/gpt-5-image (OpenAI GPT-5 Image)' },
-          { id: 'black-forest-labs/flux.2-pro', label: 'black-forest-labs/flux.2-pro (Flux 2 Pro)' }
-        ],
-        note: 'OpenRouter는 브라우저 직접 CORS 호출을 완벽 지원하며, 단일 API 키로 Google · OpenAI · Flux 등 다양한 최신 이미지 모델을 자유롭게 바꿔 쓸 수 있습니다.'
-      },
-      openai: {
-        id: 'openai',
-        name: 'OpenAI Image API',
-        shortName: 'OpenAI',
-        sub: 'GPT-Image-1.5 / GPT-Image-1 멀티 이미지 편집 합성',
-        keyLabel: 'OpenAI API Key (sk-...)',
-        keyPlaceholder: 'sk-proj-...',
-        defaultModel: 'gpt-image-1.5',
-        models: [
-          { id: 'gpt-image-1.5', label: 'gpt-image-1.5 (최신 고화질 이미지 모델)' },
-          { id: 'gpt-image-1', label: 'gpt-image-1 (멀티 레퍼런스 편집 지원)' },
-          { id: 'gpt-image-1-mini', label: 'gpt-image-1-mini (빠른 생성)' }
-        ],
-        note: 'OpenAI 공식 API는 브라우저 보안 정책(CORS)에 따라 일부 환경에서 차단될 수 있습니다. OpenAI 모델을 단독 HTML에서 안정적으로 쓰려면 OpenRouter 탭에서 openai/gpt-5-image를 선택하거나 로컬 프록시를 활용하세요.'
-      },
       xai: {
         id: 'xai',
         name: 'xAI Grok (Grok Imagine)',
@@ -933,20 +886,7 @@
           { id: 'grok-imagine-image-2.0', label: 'grok-imagine-image-2.0 (레퍼런스 최대 5장 편집)' },
           { id: 'grok-imagine-image-quality', label: 'grok-imagine-image-quality (고품질)' }
         ],
-        note: 'xAI 공식 API(api.x.ai)의 /v1/images/edits(레퍼런스 이미지 포함) 또는 /v1/images/generations를 호출합니다. 계정에서 사용 가능한 모델 ID가 다르면 아래 직접 입력란에 넣으세요. 브라우저 CORS로 막히면 OpenRouter(x-ai/...) 또는 Custom 프록시를 사용하세요.'
-      },
-      custom: {
-        id: 'custom',
-        name: '사용자 지정 API (Custom)',
-        shortName: 'Custom API',
-        sub: 'OpenAI 호환 프록시 · 사내 게이트웨이 · 로컬 서버 자유 연결',
-        keyLabel: 'Bearer API Key (필요 시 입력)',
-        keyPlaceholder: 'sk-...',
-        defaultModel: 'custom-image-model',
-        models: [
-          { id: 'custom-image-model', label: '직접 모델 ID 입력 사용' }
-        ],
-        note: 'OpenAI 호환 엔드포인트(/v1/chat/completions 또는 /v1/images/generations)를 제공하는 모든 외부 서비스(Together, Replicate 프록시, 로컬 Ollama/LiteLLM 게이트웨이 등)를 연결할 수 있습니다.'
+        note: 'xAI 공식 API(api.x.ai) 전용입니다. 레퍼런스 이미지(얼굴·포즈·의상·배경)는 /v1/images/edits로 모두 보내고, 장수 제한으로 거절되면 3장(얼굴 → 포즈 → 의상, 배경은 글로 설명)으로 줄여 다시 보냅니다. 계정에서 쓸 수 있는 모델 ID가 다르면 아래 직접 입력란에 넣으세요.'
       }
     };
 
@@ -977,7 +917,7 @@
 
     function loadAiConfig() {
       const defaults = {
-        activeProvider: 'gemini',
+        activeProvider: 'xai',
         providers: {
           gemini: { apiKey: '', model: 'gemini-nano-banana-2.1', customModel: '' },
           openrouter: { apiKey: '', model: 'google/gemini-3-pro-image-preview', customModel: '' },
@@ -991,7 +931,7 @@
         if (!raw) return defaults;
         const parsed = JSON.parse(raw);
         return {
-          activeProvider: parsed.activeProvider && PROVIDERS[parsed.activeProvider] ? parsed.activeProvider : 'gemini',
+          activeProvider: 'xai',
           providers: {
             gemini: { ...defaults.providers.gemini, ...(parsed.providers?.gemini || {}) },
             openrouter: { ...defaults.providers.openrouter, ...(parsed.providers?.openrouter || {}) },
@@ -1024,7 +964,7 @@
         rawAmbientLighting: true
       },
       aiConfig: loadAiConfig(),
-      modalProvider: 'gemini',
+      modalProvider: 'xai',
       drafts: [],
       selectedDraftId: null,
       isGenerating: false,
@@ -1071,7 +1011,7 @@
 
     function getActiveProviderInfo() {
       const pid = state.aiConfig.activeProvider;
-      const meta = PROVIDERS[pid] || PROVIDERS.gemini;
+      const meta = PROVIDERS[pid] || PROVIDERS.xai;
       const cfg = state.aiConfig.providers[pid] || {};
       const model = (cfg.customModel || '').trim() || cfg.model || meta.defaultModel;
       const hasKey = Boolean((cfg.apiKey || '').trim());
@@ -1911,7 +1851,7 @@
       if (hasFace) {
         faceRef = 'REFERENCE ' + (refCounter++);
         labeledImages.push({
-          label: '>>> ' + faceRef + ' [PRIMARY IDENTITY LOCK — EXACT MODEL FACE, EXPRESSION & HAIRSTYLE]: Preserve this exact individual facial landmarks and exact hairstyle with 100% fidelity.',
+          label: '>>> ' + faceRef + ' [PRIMARY IDENTITY LOCK — EXACT MODEL FACE & HAIRSTYLE]: This is the ONLY source of the model\'s face. Reproduce this person\'s real facial geometry exactly: face shape and width, forehead, eye shape/size/spacing and eyelid type, eyebrow shape, nose bridge/tip/width, lip shape and thickness, philtrum, cheekbones, jawline and chin, skin tone, moles/marks, apparent age, plus the exact hairstyle (length, cut, parting/bangs, color). Do NOT beautify, slim, enlarge the eyes, average or replace the face with a generic model face, and do NOT copy any facial feature from the pose/outfit/background photos (their faces must be ignored completely). Even when the model is small in a full-body frame, render the face sharp and detailed enough to be clearly recognizable as this same person. Only the expression may vary naturally.',
           dataUrl: state.faceImage
         });
       }
@@ -1967,7 +1907,7 @@
 
       const checklistText = [
         '### FINAL IDENTITY & COMPOSITION CHECKLIST ###',
-        faceRef ? '1. Identity Lock: Subject is unmistakably the exact person from ' + faceRef + ' (face + hairstyle 100% locked), with a natural, relaxed, lifelike expression.' : '',
+        faceRef ? '1. Identity Lock: Subject is unmistakably the exact person from ' + faceRef + ' (face + hairstyle 100% locked), with a natural, relaxed, lifelike expression. Reproduce this person\'s real facial geometry exactly: face shape and width, forehead, eye shape/size/spacing and eyelid type, eyebrow shape, nose bridge/tip/width, lip shape and thickness, philtrum, cheekbones, jawline and chin, skin tone, moles/marks, apparent age, plus the exact hairstyle (length, cut, parting/bangs, color). Do NOT beautify, slim, enlarge the eyes, average or replace the face with a generic model face, and do NOT copy any facial feature from the pose/outfit/background photos (their faces must be ignored completely). Even when the model is small in a full-body frame, render the face sharp and detailed enough to be clearly recognizable as this same person. Only the expression may vary naturally.' : '',
         '1-1. FULL-BODY FRAMING RULE (ALWAYS, overrides any reference photo\'s crop): the ENTIRE model must be inside the image — from the top of the hair down to the hands with ALL fingers, and both feet with ALL toes. Nothing may be cut off by the frame edges or hidden behind furniture or other body parts unless the pose naturally overlaps them; keep a small margin above the head and below the toes. If the camera angle makes this tight, move the camera back or widen the framing instead of cropping.',
         selectedAngle ? '2. EXPLICIT CAMERA ANGLE & COMPOSITION (MUST FOLLOW): ' + selectedAngle.promptDirective : '',
         poseRef
@@ -1986,7 +1926,8 @@
       ].filter(Boolean).join('\n');
 
       const flatPrompt = [systemInstruction, '', headerText, '', checklistText].join('\n');
-      return { systemInstruction, headerText, checklistText, labeledImages, flatPrompt };
+      return { systemInstruction, headerText, checklistText, labeledImages, flatPrompt,
+        ctx: { angleId, variationIndex, isUpscale, hasPose, hasOutfit, poseIsOutfit: hasPose && hasOutfit && state.outfitImage === state.poseImage, hasTextGuide, trimmedPrompt, realismPrompt, variation: variations[variationIndex % variations.length] } };
     }
 
     function parseDataUrlParts(dataUrl) {
@@ -2128,41 +2069,116 @@
     }
 
     // Provider 5: xAI Grok Imagine (api.x.ai, OpenAI-style JSON)
+    // 이미지에 설명을 따로 붙일 수 없는 API용: 첨부 순서와 역할을 프롬프트에 명시
+    function refKind(item) {
+      const l = item.label || '';
+      return /BASE DRAFT/.test(l) ? 'base' : /PRIMARY IDENTITY/.test(l) ? 'face' : /BACKGROUND/.test(l) ? 'bg' : /OUTFIT & GARMENT/.test(l) ? 'outfit' : 'pose';
+    }
+    function pickRefs(images, max) {
+      if (images.length <= max) return { picked: images, dropped: [] };
+      const order = ['face', 'base', 'pose', 'outfit', 'bg'];
+      const ranked = [...images].sort((a, b) => order.indexOf(refKind(a)) - order.indexOf(refKind(b)));
+      const keep = new Set(ranked.slice(0, max));
+      return { picked: images.filter(i => keep.has(i)), dropped: images.filter(i => !keep.has(i)) };
+    }
+    function buildImageMap(picked, dropped) {
+      if (!picked.length) return '';
+      const BG_TEXT = { white_wainscoting_empty: 'a bright empty white studio with wainscoting wall panels and sheer white curtains', white_classic_sofa: 'a bright white studio with wainscoting wall panels, sheer white curtains and a white tufted classic armchair', white_high_chair: 'a bright white studio with wainscoting wall panels, sheer white curtains and a white high bar-stool chair' };
+      const lines = ['### ATTACHED IMAGES (in this exact order) ###'];
+      picked.forEach((it, i) => lines.push('Attached image #' + (i + 1) + ' = ' + it.label.replace(/^>>>\s*/, '')));
+      dropped.forEach(it => {
+        const name = (it.label.match(/REFERENCE \d+/) || ['A reference'])[0];
+        if (refKind(it) === 'bg') {
+          const preset = getBackgroundByUrl(state.customBackgroundImage || state.backgroundImage);
+          lines.push(name + ' (background) is NOT attached: render ' + ((preset && BG_TEXT[preset.id]) || 'a clean bright studio background') + '.');
+        } else lines.push(name + ' is NOT attached: follow the text instructions for it.');
+      });
+      const faceIdx = picked.findIndex(it => refKind(it) === 'face');
+      if (faceIdx !== -1) lines.push('FACE SOURCE: the model\'s face and hair come ONLY from attached image #' + (faceIdx + 1) + '. Every other attached image shows a different person or scene — never use their faces or hair.');
+      return lines.join('\n');
+    }
+
+    // ── Grok(xAI) 전용 프롬프트: 중복 없이 우선순위 순서로, 첨부 이미지 번호를 직접 지칭 ──
+    function buildGrokHosiery() {
+      if (!state.hosiery || !state.hosiery.enabled) return '';
+      const c = HOSIERY_COLORS[state.hosiery.color] || HOSIERY_COLORS.black;
+      const D = hosieryDenierLabel();
+      const see = D === '5D' ? 'the thinnest barely-there grade, about 80–90% of the skin tone shows through (sheer black reads as a warm smoky brown-gray film, never pure black)' : 'about 60–70% of the skin tone shows through';
+      return [
+        'HOSIERY (must, overrides any stockings in the photos): ' + D + ' ultra-sheer ' + c.en + ' pantyhose on both legs — ' + see + '; legs read as ' + c.veil + '. ' + c.not,
+        'Realistic nylon like a hosiery product photo, not body paint: density rises toward every silhouette edge (' + c.edge + ', fading inward over 1–2 cm) while the camera-facing centre of thigh, knee, shin and instep is the most transparent; overlapping legs look denser.',
+        'Fine lengthwise knit micro-striations and tiny mesh grain where sharp, slight natural unevenness; mesh opens lighter over kneecap, shin and ankle bone; a few hair-thin creases behind the knee, at the ankle and instep.',
+        'Fully matte dry fabric: no gloss, no shine streaks, no wet look, no pattern.',
+        'Reinforced toe: ' + c.toe + ' covering only the toes, with a crisp curved boundary line across the base of the toes and a fine tip seam; toes only faintly visible through it; slightly denser sole and rounded heel patch. If the hips are visible: denser brief zone with a clean boundary line at the top of the thighs. Tight fit, no runs, no sagging.'
+      ].filter(Boolean).join(' ');
+    }
+    function buildGrokPrompt(ctx, picked, dropped) {
+      const n = (kind) => { const i = picked.findIndex(it => refKind(it) === kind); return i === -1 ? 0 : i + 1; };
+      const face = n('face'), pose = n('pose'), outfit = n('outfit') || (ctx.poseIsOutfit ? n('pose') : 0), bg = n('bg'), base = n('base');
+      const angle = getAngleById(ctx.angleId);
+      const BG_TEXT = { white_wainscoting_empty: 'a bright empty white studio with wainscoting wall panels and sheer white curtains', white_classic_sofa: 'a bright white studio with wainscoting wall panels, sheer white curtains and a white tufted classic armchair', white_high_chair: 'a bright white studio with wainscoting wall panels, sheer white curtains and a white high bar-stool chair' };
+      const activeBg = state.customBackgroundImage || state.backgroundImage;
+      const preset = getBackgroundByUrl(activeBg);
+      const L = [];
+      L.push(base
+        ? 'Re-render attached image #' + base + ' as the same photograph at maximum resolution and detail: identical composition, pose, outfit, lighting and background — only add real fine detail (skin texture, hair strands, fabric weave). Do not change anything else.'
+        : 'Create ONE photorealistic photograph of ONE woman. Use the attached images strictly by the roles below.');
+      const roles = [];
+      if (face) roles.push('image #' + face + ' = the model\'s FACE and HAIR (identity)');
+      if (pose) roles.push('image #' + pose + (ctx.poseIsOutfit ? ' = body POSE and OUTFIT only' : ' = body POSE only'));
+      if (outfit && outfit !== pose) roles.push('image #' + outfit + ' = OUTFIT only');
+      if (bg) roles.push('image #' + bg + ' = BACKGROUND only');
+      if (base) roles.push('image #' + base + ' = the draft photo to re-render');
+      if (roles.length) L.push('IMAGE ROLES: ' + roles.join('; ') + '.');
+      if (face) L.push('1) FACE — highest priority. The woman is the exact person in image #' + face + ': same face shape and width, forehead, eye shape/size/spacing and eyelid type, eyebrows, nose bridge/tip/width, lip shape and thickness, cheekbones, jawline and chin, skin tone, moles, apparent age, and the same hairstyle (length, cut, parting/bangs, colour). Do not beautify, slim, enlarge the eyes or replace it with a generic model face. Never take any facial feature or hair from the other images — ignore the faces in them completely. Keep the face sharp and clearly recognizable even though the full body is in frame. Expression: natural, relaxed and lifelike (not stiff, not doll-like).');
+      if (!base) {
+        if (angle) L.push('2) CAMERA — must be visibly this angle: ' + angle.promptDirective.replace('CAMERA SPEC (follow numerically): ', '') + (pose ? ' Ignore the camera position and crop of image #' + pose + '.' : ''));
+        L.push('3) FRAMING — always full body: the entire woman is inside the picture from the top of the hair to both hands with all fingers and both feet with all toes; nothing cropped by the frame edges; small margin above the head and below the toes. If tight, move the camera back instead of cropping. Natural anatomy: five fingers per hand, five toes per foot.');
+        L.push('4) POSE — ' + (pose ? 'copy the body stance and limb placement of image #' + pose + ', adapted to the camera angle above.' : (ctx.hasTextGuide ? 'as described in the notes below.' : 'a natural relaxed fashion pose.')));
+        L.push('5) OUTFIT — ' + (outfit
+          ? 'dress her exactly as in image #' + outfit + ': only the garments visible there, same colours, fabric, lace/pattern, length and fit. Add nothing that is not shown (no shoes, socks, jewellery, bags, belts, outerwear). If no shoes are visible she wears no shoes.' + (buildGrokHosiery() ? ' Exception: stockings follow the HOSIERY rule.' : '')
+          : (ctx.hasTextGuide ? 'as described in the notes below; add no extra accessories.' : 'simple elegant outfit; add no extra accessories.')));
+        if (buildGrokHosiery()) L.push('6) ' + buildGrokHosiery());
+        L.push('7) BACKGROUND — ' + (bg ? 'place her naturally inside the room of image #' + bg + ' with matching light and floor contact shadows.'
+          : activeBg ? ((preset && BG_TEXT[preset.id]) || 'a clean bright studio') + ', with natural floor contact shadows.'
+          : 'a clean bright neutral studio.'));
+        L.push('8) LOOK — ' + ctx.realismPrompt);
+        if (ctx.hasTextGuide) L.push('NOTES FROM THE USER: ' + ctx.trimmedPrompt);
+        L.push(ctx.variation);
+      } else if (buildGrokHosiery()) {
+        L.push('Keep the hosiery exactly as in the draft, with finer real nylon detail. ' + buildGrokHosiery());
+      }
+      return L.join('\n');
+    }
+
     async function callXaiProvider({ apiKey, model, bundle, ratio, size }) {
       const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey };
       // xAI 지원 비율에 4:5가 없음 → 가장 가까운 3:4로 대체
       const XAI_RATIOS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '2:1', '1:2'];
       const xaiRatio = XAI_RATIOS.includes(ratio) ? ratio : (ratio === '4:5' ? '3:4' : 'auto');
       // 레퍼런스는 최대 3장 (얼굴 · 포즈 · 의상 우선, 업스케일 시 원본 드래프트 포함)
-      const imgs = bundle.labeledImages;
-      const picked = imgs.length <= 3 ? imgs : [imgs[0], ...imgs.slice(-2)];
-      const refs = picked.map(item => ({ type: 'image_url', url: item.dataUrl }));
-      const url = refs.length ? 'https://api.x.ai/v1/images/edits' : 'https://api.x.ai/v1/images/generations';
-      // 길이 초과 시: 체크리스트에 같은 규칙이 반복되므로 시스템 지침부터 생략 (얼굴 고정·구도·스타킹 지시는 유지)
-      const compact = bundle.headerText + '\n\n' + bundle.checklistText;
-      const prompt = bundle.flatPrompt.length <= 7500 ? bundle.flatPrompt : (compact.length <= 7500 ? compact : compact.slice(-7500));
-      const build = (minimal, noRes) => {
-        const body = { model, prompt };
+      // 시도 순서: ① 레퍼런스 전부(최대 5장) → ② 3장으로 축소(배경은 글로 설명) → ③ 부가 옵션 제거 → ④ 해상도 옵션 제거
+      const attempt = async (maxRefs, minimal, noRes) => {
+        const { picked, dropped } = pickRefs(bundle.labeledImages, maxRefs);
+        const refs = picked.map(item => ({ type: 'image_url', url: item.dataUrl }));
+        const url = refs.length ? 'https://api.x.ai/v1/images/edits' : 'https://api.x.ai/v1/images/generations';
+        const body = { model, prompt: buildGrokPrompt(bundle.ctx, picked, dropped), response_format: 'b64_json' };
         if (size === '4K' && !noRes) body.resolution = '2k';  // xAI 최대 해상도 2k
-        body.response_format = 'b64_json';
         if (!minimal) { body.n = 1; body.aspect_ratio = xaiRatio; }
         if (refs.length === 1) body.image = refs[0];
         else if (refs.length > 1) body.images = refs;
-        return body;
-      };
-      const send = async (minimal) => {
-        const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(build(minimal)) });
+        const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
         const text = await res.text();
         let data = {}; try { data = JSON.parse(text); } catch {}
         return { res, data, text };
       };
-      let { res, data, text } = await send(false);
-      if (res.status === 422 || res.status === 400) ({ res, data, text } = await send(true));
-      if ((res.status === 422 || res.status === 400) && size === '4K') {
-        const r3 = await fetch(url, { method: 'POST', headers, body: JSON.stringify(build(true, true)) });
-        const t3 = await r3.text(); let d3 = {}; try { d3 = JSON.parse(t3); } catch {}
-        res = r3; data = d3; text = t3;
-      }
+      const rejected = (r) => (r.res.status === 422 || r.res.status === 400) && !/moderation/i.test(r.text);
+      const total = bundle.labeledImages.length;
+      let r = await attempt(Math.min(total, 5), false, false);
+      if (rejected(r) && total > 3) r = await attempt(3, false, false);
+      if (rejected(r)) r = await attempt(3, true, false);
+      if (rejected(r) && size === '4K') r = await attempt(3, true, true);
+      const { res, data, text } = r;
       if (!res.ok) {
         const detail = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') ||
           (Array.isArray(data?.detail) ? data.detail.map(d => (d.loc || []).join('.') + ': ' + d.msg).join(' / ') : data?.detail) ||
@@ -2307,7 +2323,7 @@
       } catch (err) {
         const msg = String(err?.message || err);
         if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
-          throw new Error('네트워크 또는 브라우저 CORS 제한으로 호출에 실패했습니다. (' + pid.toUpperCase() + ' API — Google Gemini 또는 OpenRouter 사용 시 브라우저 직접 호출이 원활합니다.)');
+          throw new Error('네트워크 또는 브라우저 CORS 제한으로 호출에 실패했습니다. (xAI Grok API — 인터넷 연결과 브라우저 확장 프로그램 차단 여부를 확인해 주세요.)');
         }
         throw err;
       }
