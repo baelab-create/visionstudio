@@ -880,11 +880,11 @@
         sub: 'Grok Imagine 이미지 생성 · 레퍼런스 이미지 편집 합성',
         keyLabel: 'xAI API Key (xai-...)',
         keyPlaceholder: 'xai-...',
-        defaultModel: 'grok-imagine-image',
+        defaultModel: 'grok-imagine-image-2.0',
         models: [
-          { id: 'grok-imagine-image', label: 'grok-imagine-image (기본)' },
-          { id: 'grok-imagine-image-2.0', label: 'grok-imagine-image-2.0 (레퍼런스 최대 5장 편집)' },
-          { id: 'grok-imagine-image-quality', label: 'grok-imagine-image-quality (고품질)' }
+          { id: 'grok-imagine-image-2.0', label: 'grok-imagine-image-2.0 (추천 · 최신 · 고품질 옵션 지원)' },
+          { id: 'grok-imagine-image', label: 'grok-imagine-image (이전 기본 모델 · 빠름)' },
+          { id: 'grok-imagine-image-quality', label: 'grok-imagine-image-quality (구 고품질 모델)' }
         ],
         note: 'xAI 공식 API(api.x.ai) 전용입니다. 레퍼런스 이미지(얼굴·포즈·의상·배경)는 /v1/images/edits로 모두 보내고, 장수 제한으로 거절되면 3장(얼굴 → 포즈 → 의상, 배경은 글로 설명)으로 줄여 다시 보냅니다. 계정에서 쓸 수 있는 모델 ID가 다르면 아래 직접 입력란에 넣으세요.'
       }
@@ -2158,12 +2158,13 @@
       const xaiRatio = XAI_RATIOS.includes(ratio) ? ratio : (ratio === '4:5' ? '3:4' : 'auto');
       // 레퍼런스는 최대 3장 (얼굴 · 포즈 · 의상 우선, 업스케일 시 원본 드래프트 포함)
       // 시도 순서: ① 레퍼런스 전부(최대 5장) → ② 3장으로 축소(배경은 글로 설명) → ③ 부가 옵션 제거 → ④ 해상도 옵션 제거
-      const attempt = async (maxRefs, minimal, noRes) => {
+      const attempt = async (maxRefs, minimal, noRes, noQuality) => {
         const { picked, dropped } = pickRefs(bundle.labeledImages, maxRefs);
         const refs = picked.map(item => ({ type: 'image_url', url: item.dataUrl }));
         const url = refs.length ? 'https://api.x.ai/v1/images/edits' : 'https://api.x.ai/v1/images/generations';
         const body = { model, prompt: buildGrokPrompt(bundle.ctx, picked, dropped), response_format: 'b64_json' };
-        if (size === '4K' && !noRes) body.resolution = '2k';  // xAI 최대 해상도 2k
+        if (!noRes) body.resolution = size === '4K' ? '2k' : '1k';  // 초안 1k, 업스케일은 xAI 최대 2k
+        if (!minimal && !noQuality) body.quality = 'high';  // 지정하지 않으면 낮은 품질로 생성될 수 있음
         if (!minimal) { body.n = 1; body.aspect_ratio = xaiRatio; }
         if (refs.length === 1) body.image = refs[0];
         else if (refs.length > 1) body.images = refs;
@@ -2174,10 +2175,13 @@
       };
       const rejected = (r) => (r.res.status === 422 || r.res.status === 400) && !/moderation/i.test(r.text);
       const total = bundle.labeledImages.length;
-      let r = await attempt(Math.min(total, 5), false, false);
-      if (rejected(r) && total > 3) r = await attempt(3, false, false);
-      if (rejected(r)) r = await attempt(3, true, false);
-      if (rejected(r) && size === '4K') r = await attempt(3, true, true);
+      let r = await attempt(Math.min(total, 5), false, false, false);
+      let qualityApplied = !rejected(r);
+      if (rejected(r)) r = await attempt(Math.min(total, 5), false, false, true);
+      if (rejected(r) && total > 3) r = await attempt(3, false, false, true);
+      if (rejected(r)) r = await attempt(3, true, false, true);
+      if (rejected(r)) r = await attempt(3, true, true, true);
+      state.lastGrokQuality = qualityApplied ? 'high' : '기본값(모델이 quality 옵션 거절)';
       const { res, data, text } = r;
       if (!res.ok) {
         const detail = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') ||
@@ -2400,7 +2404,10 @@
             }
 
             imgUrl = await inlineRemoteImage(imgUrl);
+            const pxInfo = await getImageSize(imgUrl);
             const draft = {
+              pixelW: pxInfo ? pxInfo.w : 0, pixelH: pxInfo ? pxInfo.h : 0,
+              qualityLabel: state.lastGrokQuality || '',
               id: 'draft-' + (i + 1) + '-' + Date.now(),
               url: imgUrl,
               originalUrl: null,
@@ -2590,7 +2597,7 @@
         const row = document.createElement('div');
         row.style.display = 'flex'; row.style.gap = '4px';
         const pNum = document.createElement('span'); pNum.className = 'pill'; pNum.textContent = '#' + (i + 1);
-        const pSize = document.createElement('span'); pSize.className = 'pill' + (draft.isUpscaled ? ' pill-emerald' : ''); pSize.textContent = draft.size;
+        const pSize = document.createElement('span'); pSize.className = 'pill' + (draft.isUpscaled ? ' pill-emerald' : ''); pSize.textContent = draft.size + (draft.pixelW ? ' · ' + draft.pixelW + '×' + draft.pixelH : '');
         row.appendChild(pNum); row.appendChild(pSize);
         tl.appendChild(row);
 
@@ -2663,6 +2670,7 @@
         ['사실 묘사 모드', realismLabel],
         ['피부 질감', (draft.realismEnabled && draft.naturalSkinTexture) ? '자연 모공 / 스무딩 배제' : '표준 자연 피부'],
         ['실제 픽셀 크기', draft.pixelW ? (draft.pixelW + '×' + draft.pixelH + (draft.resampled ? ' (AI ' + draft.aiPixel + ' → 4K 리샘플링)' : ' (AI 원본)')) : '확인 중'],
+        ['생성 품질 옵션', draft.qualityLabel || '-'],
         ['얼굴 · 헤어 보존', '1번 메인 모델 강력 고정']
       ];
       const factsEl = $('inspectorFacts');
