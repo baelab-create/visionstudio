@@ -688,8 +688,13 @@
         <!-- Generate Action Buttons -->
         <label id="dualSectionBox" style="display:flex; gap:8px; align-items:flex-start; padding:8px 9px; margin-bottom:8px; border:1px solid var(--border); border-radius:9px; background:var(--panel-2); cursor:pointer; font-size:11.5px; line-height:1.45;">
           <input type="checkbox" id="dualSectionToggle" style="margin-top:2px;">
-          <span><b><span style="color:#60a5fa;">섹션 1</span> + <span style="color:#f87171;">섹션 2</span> 동시 생성</b><br><span style="opacity:.75;">섹션 1 = 기본 컷 · 섹션 2 = 란제리 캠페인 무드 컷 · 얼굴 레퍼런스 미사용, 올림머리 측면 모델 (생성 장수 2배)</span></span>
+          <span><b><span style="color:#60a5fa;">섹션 1</span> + <span style="color:#f87171;">섹션 2</span> 동시 생성</b><br><span style="opacity:.75;">섹션 1 = 기본 컷 · 섹션 2 = 란제리 캠페인 무드 컷 · 얼굴 레퍼런스 미사용 익명 모델 (생성 장수 2배)</span></span>
         </label>
+        <div id="sec2StyleBox" style="display:none; gap:6px; margin:-2px 0 8px; align-items:center; font-size:11.5px;">
+          <span style="color:#f87171; font-weight:700; white-space:nowrap;">섹션 2 모델</span>
+          <button type="button" class="choice-btn center" data-sec2-style="profile" style="flex:1;">측면 · 올림머리</button>
+          <button type="button" class="choice-btn center" data-sec2-style="mask" style="flex:1;">블랙 마스크 착용</button>
+        </div>
         <div id="generateActions" style="display:flex; flex-direction:column; gap:8px;">
           <button type="button" id="primaryGenBtn" class="btn btn-primary" style="width:100%; padding:13px; font-size:13px; font-weight:800;">
             3가지 Draft 제안 생성 (1K)
@@ -1225,7 +1230,7 @@
     function saveUiSettings() {
       try {
         localStorage.setItem(UI_SETTINGS_KEY, JSON.stringify({
-          ratio: state.ratio, cameraAngles: state.cameraAngles, realism: state.realism, prompt: state.prompt, hosiery: state.hosiery, dualSection: !!state.dualSection
+          ratio: state.ratio, cameraAngles: state.cameraAngles, realism: state.realism, prompt: state.prompt, hosiery: state.hosiery, dualSection: !!state.dualSection, sec2Style: state.sec2Style === 'mask' ? 'mask' : 'profile'
         }));
       } catch {}
     }
@@ -1239,6 +1244,7 @@
         if (!REALISM_MODES.some(m => m.id === state.realism.mode)) state.realism.mode = 'iphone_14_pro_closeup';
         if (typeof v.prompt === 'string') state.prompt = v.prompt;
         state.dualSection = !!v.dualSection;
+        state.sec2Style = v.sec2Style === 'mask' ? 'mask' : 'profile';
         if (v.hosiery && typeof v.hosiery === 'object') state.hosiery = { enabled: v.hosiery.enabled !== false, color: HOSIERY_COLORS[v.hosiery.color] ? v.hosiery.color : 'black', denier: v.hosiery.denier === '15' ? '15' : '5' };
 
       } catch {}
@@ -1972,7 +1978,11 @@
         if (hosiery) J.hosiery = 'Keep the hosiery exactly as in the draft, with finer real nylon detail. ' + hosiery;
         return JSON.stringify(J, null, 1);
       }
-      if (ctx.section === 2) J.head = { direction: 'strict side profile, turned 90 degrees or more away from the camera', face_visible: false, identity: 'an anonymous virtual adult model — no face reference is used for this picture',
+      if (ctx.section === 2 && state.sec2Style === 'mask') J.head = { direction: 'toward the camera or a slight three-quarter turn', identity: 'an anonymous virtual adult model with a generic invented face — no face reference is used for this picture',
+        mask: 'She wears a plain matte BLACK fabric face mask (seamless ear-loop fashion mask) that fully covers the nose, mouth, cheeks and chin, fitting snugly from the bridge of the nose to under the chin. The mask stays on and correctly positioned; no logo or pattern on it.',
+        hair: 'Long straight dark brown hair worn down with a natural parting, some strands falling along the sides of the face.',
+        rule: 'Only the eyes, eyebrows and forehead are visible above the mask, with a calm natural gaze. Natural fair skin tone consistent over the whole body.' };
+      else if (ctx.section === 2) J.head = { direction: 'strict side profile, turned 90 degrees or more away from the camera', face_visible: false, identity: 'an anonymous virtual adult model — no face reference is used for this picture',
         hair: 'Dark brown hair in a loose, slightly messy high bun (casual updo) at the crown. Soft side-swept bangs and long loose face-framing strands hang down in front of the ear and along the temple, cheek and jaw, with fine baby hairs and wisps at the hairline and nape. The nape and neck line are exposed.',
         rule: 'Measured relative to the CAMERA (not to her body), the head is rotated a full 90 degrees or more, chin slightly down, so the camera sees the side and back of the head. A diagonal or three-quarter view of the face is wrong. The bangs and side strands fall across the forehead, eye area and cheek so the face cannot be recognised: no eye and no full facial features are visible — at most the tip of the nose, the lips edge, the jawline and an ear appear between strands. No mirror or reflection shows her face. Neck and shoulders natural and relaxed; natural fair skin tone consistent over the whole body.' };
       else if (face) J.face = { direction: 'toward the camera', hair: 'Exactly the hairstyle of image #' + face + ': same length, cut, layers, parting, bangs/fringe, volume, curl or straightness, colour and the way it falls around the face and shoulders. Do not restyle, shorten, lengthen, tie up or recolour it.', expression_and_mood: 'Reproduce the expression of image #' + face + ': the same eye openness and gaze feeling, the same mouth (closed / slightly open / smile strength), the same brow tension, and the same makeup style and intensity. The overall mood and aura of the person (for example calm, cool, innocent, chic) must feel like image #' + face + ' — as if the same person in the same mood was photographed again in this scene.', rule: 'The woman is the exact person in image #' + face + ': same face shape and width, forehead, eye shape/size/spacing and eyelid type, eyebrows, nose bridge/tip/width, lip shape and thickness, cheekbones, jawline and chin, skin tone, moles, apparent age, and the same hairstyle (length, cut, parting/bangs, colour). Do not beautify, slim, enlarge the eyes or replace it with a generic model face. Never take any facial feature or hair from the other images — ignore the faces in them completely. Keep the face sharp and clearly recognizable even though the full body is in frame. Lifelike, not stiff or doll-like.' };
@@ -1990,7 +2000,7 @@
         : activeBg ? ((preset && BG_TEXT[preset.id]) || 'a clean bright studio') + ', with natural floor contact shadows.'
         : 'a clean bright neutral studio.';
       J.look = ctx.realismPrompt;
-      if (ctx.section === 2) J.campaign_mood = 'this frame is the hero image of a premium adult lingerie brand campaign (boudoir editorial). She is clearly an adult woman, confident and alluring: ' + (away ? 'head turned away exactly as described in "head", relaxed self-assured posture.' : 'direct eye contact with the camera, relaxed self-assured expression with softly parted lips, chin slightly lifted.') + ' Within the pose above, refine the body line to flatter the garment: weight on one hip, gentle S-curve, long extended legs, relaxed graceful hands. Keep the same room but give the light a warm, soft, directional evening mood with gentle shadows that sculpt the figure and show the fabric, lace and sheer textures of the product. Intimate, luxurious, tasteful; the garments and their coverage stay exactly as in the outfit photo.';
+      if (ctx.section === 2) J.campaign_mood = 'this frame is the hero image of a premium adult lingerie brand campaign (boudoir editorial). She is clearly an adult woman, confident and alluring: ' + (away ? 'head, hair and face covering exactly as described in "head", relaxed self-assured posture.' : 'direct eye contact with the camera, relaxed self-assured expression with softly parted lips, chin slightly lifted.') + ' Within the pose above, refine the body line to flatter the garment: weight on one hip, gentle S-curve, long extended legs, relaxed graceful hands. Keep the same room but give the light a warm, soft, directional evening mood with gentle shadows that sculpt the figure and show the fabric, lace and sheer textures of the product. Intimate, luxurious, tasteful; the garments and their coverage stay exactly as in the outfit photo.';
       if (ctx.hasTextGuide) J.user_notes = ctx.trimmedPrompt;
       J.variation = ctx.variation;
       return JSON.stringify(J, null, 1);
@@ -2215,6 +2225,7 @@
               pixelW: pxInfo ? pxInfo.w : 0, pixelH: pxInfo ? pxInfo.h : 0,
               qualityLabel: state.lastGrokQuality || '',
               section: state.dualSection ? section : 0,
+              sec2Style: state.sec2Style || 'profile',
               id: 'draft-' + (i + 1) + '-' + Date.now(),
               url: imgUrl,
               originalUrl: null,
@@ -2391,7 +2402,7 @@
           const hd = document.createElement('div');
           const col = draft.section === 2 ? '#ef4444' : '#3b82f6';
           hd.style.cssText = 'grid-column:1/-1; font-weight:800; font-size:13px; padding:6px 10px; border-left:5px solid ' + col + '; color:' + col + '; background:' + (draft.section === 2 ? 'rgba(239,68,68,0.10)' : 'rgba(59,130,246,0.10)') + '; border-radius:6px;' + (i ? ' margin-top:8px;' : '');
-          hd.textContent = draft.section === 2 ? '섹션 2 · 캠페인 무드 컷 (익명 가상 모델 · 측면 · 올림머리 · 얼굴 레퍼런스 미사용)' : '섹션 1 · 기본 컷 (레퍼런스 얼굴 반영)';
+          hd.textContent = draft.section === 2 ? '섹션 2 · 캠페인 무드 컷 (익명 가상 모델 · ' + (draft.sec2Style === 'mask' ? '블랙 마스크' : '측면 · 올림머리') + ' · 얼굴 레퍼런스 미사용)' : '섹션 1 · 기본 컷 (레퍼런스 얼굴 반영)';
           grid.appendChild(hd);
         }
         const card = document.createElement('div');
@@ -2894,8 +2905,14 @@
           b.disabled = !state.hosiery.enabled;
         });
       };
+      const syncSec2 = () => {
+        $('sec2StyleBox').style.display = state.dualSection ? 'flex' : 'none';
+        document.querySelectorAll('[data-sec2-style]').forEach(b => b.classList.toggle('selected', b.dataset.sec2Style === (state.sec2Style || 'profile')));
+      };
+      document.querySelectorAll('[data-sec2-style]').forEach(b => b.addEventListener('click', () => { state.sec2Style = b.dataset.sec2Style; syncSec2(); saveUiSettings(); }));
+      syncSec2();
       $('dualSectionToggle').checked = !!state.dualSection;
-      $('dualSectionToggle').addEventListener('change', (e) => { state.dualSection = e.target.checked; saveUiSettings(); showToast(state.dualSection ? '섹션 1 + 섹션 2 동시 생성 ON (장수 2배)' : '섹션 2 OFF'); });
+      $('dualSectionToggle').addEventListener('change', (e) => { state.dualSection = e.target.checked; syncSec2(); saveUiSettings(); showToast(state.dualSection ? '섹션 1 + 섹션 2 동시 생성 ON (장수 2배)' : '섹션 2 OFF'); });
       $('hosieryBox').addEventListener('click', (e) => e.stopPropagation());
       $('hosieryToggle').addEventListener('change', (e) => { state.hosiery.enabled = e.target.checked; syncHosieryUi(); saveUiSettings(); });
       document.querySelectorAll('[data-hosiery-denier]').forEach(b => b.addEventListener('click', () => {
