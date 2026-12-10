@@ -901,9 +901,8 @@
     };
 
     const REALISM_MODES = [
-      { id: 'iphone_14_pro_closeup', name: '스마트폰 무보정 (iPhone 48MP)', desc: '실내 자연광 · 깊은 심도 · 보정 없는 리얼 폰카', fileLabel: 'iPhone_무보정', display: '스마트폰 무보정 (iPhone 48MP)' },
-      { id: 'studio_editorial', name: '스튜디오 화보 (스트로브)', desc: '소프트박스+림라이트 · 매거진 컬러그레이딩', fileLabel: '스튜디오화보', display: '스튜디오 화보 (스트로브)' },
-      { id: 'natural_snapshot', name: '필름 감성 라이프스냅', desc: '창가 골든아워 · 필름 그레인 · 캔디드 순간', fileLabel: '필름_라이프스냅', display: '필름 감성 라이프스냅' }
+      { id: 'iphone_14_pro_closeup', name: '내추럴 무보정 (스마트폰 리얼)', desc: '현장 빛 그대로 · 깊은 심도 · 보정 없는 실사 느낌', fileLabel: 'iPhone_무보정', display: '내추럴 무보정 (스마트폰 리얼)' },
+      { id: 'studio_editorial', name: '스튜디오 룩북 (스트로브)', desc: '소프트박스 조명 · 제품 색·원단 선명 · 상세페이지용', fileLabel: '스튜디오화보', display: '스튜디오 룩북 (스트로브)' }
     ];
 
     const RATIOS = [
@@ -1760,9 +1759,8 @@
         : '24mm equivalent wide optical lens (48MP crisp sensor definition)';
 
       const modeMap = {
-        iphone_14_pro_closeup: 'CAPTURE MEDIUM = UNEDITED SMARTPHONE PHOTO: shot on an iPhone 14 Pro main 48MP sensor, small-sensor look with DEEP depth of field (background mostly in focus, NO creamy bokeh), Apple Smart HDR tone mapping (lifted shadows, protected highlights), slightly cool neutral white balance, mild computational sharpening, faint luminance noise in shadow areas. Lighting is ONLY the existing indoor ambient/window light of the room — no studio strobes, no reflectors, no beauty light. No retouching, no color grading, straight-out-of-camera.',
-        studio_editorial: 'CAPTURE MEDIUM = PROFESSIONAL STUDIO FASHION EDITORIAL: full-frame mirrorless camera with prime lens, controlled STROBE lighting — large octabox/softbox key light at 45° camera-left, white fill reflector, separate rim/hair light from behind creating a bright edge outline on hair and shoulders, clean defined shadow shapes. Polished magazine color grading (rich contrast, clean whites, precise skin tones), tack-sharp from head to toe, zero noise, high-end retouch level that still keeps real skin pores.',
-        natural_snapshot: 'CAPTURE MEDIUM = 35mm FILM LIFESTYLE CANDID: warm golden-hour sunlight streaming through a window at a low side angle, visible sun flare/light spill and soft warm shadows, Kodak Portra 400 film color palette (warm skin, creamy highlights, slightly faded blacks), visible fine film grain, gentle handheld imperfection (slightly off-level, natural micro motion in hair or hands). The model is caught mid-moment (walking, laughing, adjusting hair or clothes), NOT posing stiffly toward the camera.'
+        iphone_14_pro_closeup: 'CAPTURE MEDIUM = UNEDITED SMARTPHONE PHOTO: shot on an iPhone 14 Pro main 48MP sensor, small-sensor look with DEEP depth of field (background mostly in focus, NO creamy bokeh), Apple Smart HDR tone mapping (lifted shadows, protected highlights), slightly cool neutral white balance, mild computational sharpening, faint luminance noise in shadow areas. Lighting is ONLY the existing soft ambient light of the scene exactly as the background shows it — no added strobes, no reflectors, no beauty light. No retouching, no color grading, straight-out-of-camera.',
+        studio_editorial: 'CAPTURE MEDIUM = PROFESSIONAL STUDIO FASHION EDITORIAL: full-frame mirrorless camera with prime lens, controlled STROBE lighting — large octabox/softbox key light at 45° camera-left, white fill reflector, separate rim/hair light from behind creating a bright edge outline on hair and shoulders, clean defined shadow shapes. Polished magazine color grading (rich contrast, clean whites, precise skin tones), tack-sharp from head to toe, zero noise, high-end retouch level that still keeps real skin pores. Product-accurate rendering: true garment colours, clearly readable fabric texture, lace pattern, seams and trims, as required for a lookbook / product detail page.',
       };
       const textureText = naturalSkinTexture
         ? 'Visible natural skin pores and fine micro-texture, individual hair strands, crisp fabric weave, zero AI beauty smoothing.'
