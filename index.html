@@ -470,7 +470,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/10-C</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/10-D</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -665,10 +665,6 @@
               <label class="checkbox-row">
                 <input type="checkbox" id="skinTextureCheck" checked />
                 <span>자연스러운 피부 모공 &amp; 미세 텍스처 (AI 스무딩 제거)</span>
-              </label>
-              <label class="checkbox-row">
-                <input type="checkbox" id="ambientLightCheck" checked />
-                <span>Apple Photonic Engine / 자연광 홍채 반사</span>
               </label>
             </div>
           </div>
@@ -1512,7 +1508,6 @@
         ? '구도를 선택하면 각 구도에 맞춘 렌즈(16~100mm)가 자동 적용되어 이 설정은 쓰이지 않습니다. 구도를 모두 해제하면 다시 적용됩니다.'
         : '구도 미선택(기본 · 포즈 구도 유지) 시에만 적용됩니다: 24mm 넓게 · 48mm 표준 · 77mm 인물 압축.';
       $('skinTextureCheck').checked = state.realism.naturalSkinTexture;
-      $('ambientLightCheck').checked = state.realism.rawAmbientLighting;
 
       const mGrid = $('realismModesGrid');
       mGrid.textContent = '';
@@ -1761,7 +1756,7 @@
           ? 'Camera framing naturally showcases the pose and outfit described in the User Text Guide. Clean natural daylight.'
           : 'Clean natural daylight, sharp uncompressed focus.';
       }
-      const { mode, lensFocalLength, naturalSkinTexture, rawAmbientLighting } = state.realism;
+      const { mode, lensFocalLength, naturalSkinTexture } = state.realism;
       const isWide = ['wide_shot', 'ultra_low_angle', 'worms_eye_view_4'].includes(selectedAngleId);
       const lensText = selectedAngleId
         ? 'Use exactly the focal length and camera distance specified in the EXPLICIT CAMERA ANGLE spec (it overrides any default lens), with crisp high-resolution sensor rendering'
@@ -1780,9 +1775,7 @@
       const textureText = naturalSkinTexture
         ? 'Visible natural skin pores and fine micro-texture, individual hair strands, crisp fabric weave, zero AI beauty smoothing.'
         : 'Clean balanced photographic skin rendering with crisp hair strands and fabric weave.';
-      const lightText = rawAmbientLighting
-        ? 'Authentic true-to-life skin tones and natural eye catchlights; lighting must stay consistent with the CAPTURE MEDIUM above.'
-        : 'Softer, more even and diffused version of the CAPTURE MEDIUM lighting.';
+      const lightText = 'Authentic true-to-life skin tones; lighting must stay consistent with the CAPTURE MEDIUM above.';
       const framingText = selectedAngleId
         ? selectedAngleId === 'face_macro_closeup'
           ? 'Strictly follow the Facial Close-Up Macro framing (head and upper shoulders focus).'
@@ -2865,7 +2858,6 @@
         renderRealismControls();
       });
       $('skinTextureCheck').addEventListener('change', (e) => { state.realism.naturalSkinTexture = e.target.checked; });
-      $('ambientLightCheck').addEventListener('change', (e) => { state.realism.rawAmbientLighting = e.target.checked; });
       $('promptInput').addEventListener('input', (e) => { state.prompt = e.target.value; });
 
       $('primaryGenBtn').addEventListener('click', () => {
