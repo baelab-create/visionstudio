@@ -680,6 +680,10 @@
         <div id="errorBox" class="error-box" style="display:none;"></div>
 
         <!-- Generate Action Buttons -->
+        <label id="dualSectionBox" style="display:flex; gap:8px; align-items:flex-start; padding:8px 9px; margin-bottom:8px; border:1px solid var(--border); border-radius:9px; background:var(--panel-2); cursor:pointer; font-size:11.5px; line-height:1.45;">
+          <input type="checkbox" id="dualSectionToggle" style="margin-top:2px;">
+          <span><b>섹션 1 + 섹션 2 동시 생성</b><br><span style="opacity:.75;">섹션 1 = 기본 컷 · 섹션 2 = 란제리 캠페인 무드 컷 (같은 구도를 두 버전으로, 생성 장수 2배)</span></span>
+        </label>
         <div id="generateActions" style="display:flex; flex-direction:column; gap:8px;">
           <button type="button" id="primaryGenBtn" class="btn btn-primary" style="width:100%; padding:13px; font-size:13px; font-weight:800;">
             3가지 Draft 제안 생성 (1K)
@@ -1216,7 +1220,7 @@
     function saveUiSettings() {
       try {
         localStorage.setItem(UI_SETTINGS_KEY, JSON.stringify({
-          ratio: state.ratio, cameraAngles: state.cameraAngles, realism: state.realism, prompt: state.prompt, hosiery: state.hosiery
+          ratio: state.ratio, cameraAngles: state.cameraAngles, realism: state.realism, prompt: state.prompt, hosiery: state.hosiery, dualSection: !!state.dualSection
         }));
       } catch {}
     }
@@ -1229,6 +1233,7 @@
         if (v.realism && typeof v.realism === 'object') state.realism = { ...state.realism, ...v.realism };
         if (!REALISM_MODES.some(m => m.id === state.realism.mode)) state.realism.mode = 'iphone_14_pro_closeup';
         if (typeof v.prompt === 'string') state.prompt = v.prompt;
+        state.dualSection = !!v.dualSection;
         if (v.hosiery && typeof v.hosiery === 'object') state.hosiery = { enabled: v.hosiery.enabled !== false, color: HOSIERY_COLORS[v.hosiery.color] ? v.hosiery.color : 'black', denier: v.hosiery.denier === '15' ? '15' : '5' };
 
       } catch {}
@@ -1964,6 +1969,7 @@
           : 'a clean bright neutral studio.'));
         L.push('8) LOOK — ' + ctx.realismPrompt);
         if (ctx.hasTextGuide) L.push('NOTES FROM THE USER: ' + ctx.trimmedPrompt);
+        if (ctx.section === 2) L.push('9) CAMPAIGN MOOD — this frame is the hero image of a premium adult lingerie brand campaign (boudoir editorial). She is clearly an adult woman, confident and alluring: direct eye contact with the camera, relaxed self-assured expression with softly parted lips, chin slightly lifted. Within the pose above, refine the body line to flatter the garment: weight on one hip, gentle S-curve, long extended legs, relaxed graceful hands. Keep the same room but give the light a warm, soft, directional evening mood with gentle shadows that sculpt the figure and show the fabric, lace and sheer textures of the product. Intimate, luxurious, tasteful; the garments and their coverage stay exactly as in the outfit photo.');
         L.push(ctx.variation);
       } else if (buildGrokHosiery()) {
         L.push('Keep the hosiery exactly as in the draft, with finer real nylon detail. ' + buildGrokHosiery());
@@ -2081,13 +2087,14 @@
       } catch { return url; }
     }
 
-    async function invokeActiveAiModel({ angleId, variationIndex, size, baseDraftForUpscale }) {
+    async function invokeActiveAiModel({ angleId, variationIndex, size, baseDraftForUpscale, section }) {
       const { pid, cfg, model, hasKey } = getActiveProviderInfo();
       if (!hasKey && pid !== 'custom') {
         openAiModal();
         throw new Error('먼저 [AI 모델 · API 연결 설정]에서 API 키를 입력해 주세요.');
       }
       const bundle = buildPromptBundle({ angleId, variationIndex, baseDraftForUpscale });
+      bundle.ctx.section = section || 1;
       // 전송용 레퍼런스 경량화 (업스케일 원본 드래프트는 제외)
       bundle.labeledImages = await Promise.all(bundle.labeledImages.map(async item => {
         if (item.dataUrl === baseDraftForUpscale) return item;
@@ -2130,6 +2137,9 @@
         angleQueue = Array.from({ length: cnt }, () => null);
       }
 
+      const baseCount = angleQueue.length;
+      const sectionQueue = angleQueue.map(() => 1);
+      if (state.dualSection) { angleQueue = angleQueue.concat(angleQueue); for (let k = 0; k < baseCount; k++) sectionQueue.push(2); }
       state.isGenerating = true;
       state.drafts = [];
       state.selectedDraftId = null;
@@ -2152,7 +2162,8 @@
       let nextIdx = 0, doneCount = 0, abortErr = null;
       const runOne = async (i) => {
           const angleId = angleQueue[i];
-          const angleLabel = getAngleById(angleId)?.label;
+          const section = sectionQueue[i];
+          const angleLabel = (state.dualSection ? '[섹션 ' + section + '] ' : '') + (getAngleById(angleId)?.label || 'Draft #' + ((i % baseCount) + 1));
           if (abortErr) return;
           state.progressMessage = angleQueue.length === 1
             ? (angleLabel ? angleLabel + ' (1K) 생성 중...' : model + '로 1K 이미지 생성 중...')
@@ -2165,14 +2176,14 @@
           try {
             let imgUrl;
             try {
-              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: i, size: '1K', baseDraftForUpscale: null });
+              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: i % baseCount, size: '1K', baseDraftForUpscale: null, section });
             } catch (firstErr) {
               const m = String(firstErr?.message || firstErr);
-              if (!/429|500|502|503|504|overload|rate|quota exceeded per minute|unavailable|timeout|temporar|이미지 데이터를 찾지/i.test(m)) throw firstErr;
+              if (/moderation/i.test(m) || !/429|500|502|503|504|overload|rate.?limit|quota exceeded per minute|unavailable|timeout|temporar|이미지 데이터를 찾지/i.test(m)) throw firstErr;
               state.progressMessage = (angleLabel || 'Draft #' + (i + 1)) + ' 일시 오류 → 4초 후 자동 재시도...';
               renderStage();
               await new Promise(r => setTimeout(r, 4000));
-              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: i, size: '1K', baseDraftForUpscale: null });
+              imgUrl = await invokeActiveAiModel({ angleId, variationIndex: i % baseCount, size: '1K', baseDraftForUpscale: null, section });
             }
 
             imgUrl = await inlineRemoteImage(imgUrl);
@@ -2180,6 +2191,7 @@
             const draft = {
               pixelW: pxInfo ? pxInfo.w : 0, pixelH: pxInfo ? pxInfo.h : 0,
               qualityLabel: state.lastGrokQuality || '',
+              section: state.dualSection ? section : 0,
               id: 'draft-' + (i + 1) + '-' + Date.now(),
               url: imgUrl,
               originalUrl: null,
@@ -2368,7 +2380,7 @@
         tl.className = 'draft-top-left';
         const row = document.createElement('div');
         row.style.display = 'flex'; row.style.gap = '4px';
-        const pNum = document.createElement('span'); pNum.className = 'pill'; pNum.textContent = '#' + (i + 1);
+        const pNum = document.createElement('span'); pNum.className = 'pill'; pNum.textContent = (draft.section ? 'S' + draft.section + ' · ' : '') + '#' + (i + 1);
         const pSize = document.createElement('span'); pSize.className = 'pill' + (draft.isUpscaled ? ' pill-emerald' : ''); pSize.textContent = draft.size + (draft.pixelW ? ' · ' + draft.pixelW + '×' + draft.pixelH : '');
         row.appendChild(pNum); row.appendChild(pSize);
         tl.appendChild(row);
@@ -2851,6 +2863,8 @@
           b.disabled = !state.hosiery.enabled;
         });
       };
+      $('dualSectionToggle').checked = !!state.dualSection;
+      $('dualSectionToggle').addEventListener('change', (e) => { state.dualSection = e.target.checked; saveUiSettings(); showToast(state.dualSection ? '섹션 1 + 섹션 2 동시 생성 ON (장수 2배)' : '섹션 2 OFF'); });
       $('hosieryBox').addEventListener('click', (e) => e.stopPropagation());
       $('hosieryToggle').addEventListener('change', (e) => { state.hosiery.enabled = e.target.checked; syncHosieryUi(); saveUiSettings(); });
       document.querySelectorAll('[data-hosiery-denier]').forEach(b => b.addEventListener('click', () => {
