@@ -2341,15 +2341,9 @@
       renderGenerateButtons();
 
       try {
-        const upscaledUrl = await invokeActiveAiModel({
-          angleId: draft.cameraAngle,
-          variationIndex: 0,
-          size: '4K',
-          baseDraftForUpscale: draft.url,
-          turn: draft.turn || null, faceMode: draft.faceMode || 'ref'
-        });
+        // AI 재생성 없이 초안 픽셀을 그대로 확대 → 얼굴·포즈·의상이 절대 변하지 않음
         draft.originalUrl = draft.originalUrl || draft.url;
-        const r4k = await ensure4K(await inlineRemoteImage(upscaledUrl));
+        const r4k = await ensure4K(draft.url);
         draft.url = r4k.url;
         draft.pixelW = r4k.w; draft.pixelH = r4k.h;
         draft.aiPixel = r4k.aiW + '×' + r4k.aiH;
@@ -2358,9 +2352,7 @@
         draft.isUpscaled = true;
         state.compareMode = false;
         upsertHistory(draft);
-        showToast(r4k.resampled
-          ? '4K 완료: AI 재생성 ' + r4k.aiW + '×' + r4k.aiH + ' → 4K ' + r4k.w + '×' + r4k.h + ' 리샘플링'
-          : '4K 완료: AI 원본 ' + r4k.w + '×' + r4k.h);
+        showToast('4K 완료: 초안 ' + r4k.aiW + '×' + r4k.aiH + ' → ' + r4k.w + '×' + r4k.h + ' (이미지 내용 변경 없음)');
       } catch (err) {
         showError('4K 업스케일 오류: ' + (err.message || err));
       } finally {
@@ -2515,7 +2507,7 @@
         ['적용 렌즈', draft.realismEnabled ? (draft.lensFocalLength + ' 광학 렌더링') : '기본 렌즈'],
         ['사실 묘사 모드', realismLabel],
         ['피부 질감', (draft.realismEnabled && draft.naturalSkinTexture) ? '자연 모공 / 스무딩 배제' : '표준 자연 피부'],
-        ['실제 픽셀 크기', draft.pixelW ? (draft.pixelW + '×' + draft.pixelH + (draft.resampled ? ' (AI ' + draft.aiPixel + ' → 4K 리샘플링)' : ' (AI 원본)')) : '확인 중'],
+        ['실제 픽셀 크기', draft.pixelW ? (draft.pixelW + '×' + draft.pixelH + (draft.resampled ? ' (초안 ' + draft.aiPixel + ' → 4K 확대 · 내용 변경 없음)' : ' (AI 원본)')) : '확인 중'],
         ['생성 품질 옵션', draft.qualityLabel || '-'],
         ['얼굴 · 헤어 보존', '1번 메인 모델 강력 고정']
       ];
