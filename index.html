@@ -336,6 +336,12 @@
     }
     .draft-card:hover { border-color: var(--border-strong); }
     .draft-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.28); }
+    .draft-card.sec1 { border: 3px solid #3b82f6; }
+    .draft-card.sec2 { border: 3px solid #ef4444; }
+    .draft-card.sec1.selected { border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59,130,246,0.45); }
+    .draft-card.sec2.selected { border-color: #ef4444; box-shadow: 0 0 0 4px rgba(239,68,68,0.45); }
+    .draft-card.sec1:hover { border-color: #60a5fa; } .draft-card.sec2:hover { border-color: #f87171; }
+    .pill-sec1 { background: #2563eb !important; color: #fff !important; } .pill-sec2 { background: #dc2626 !important; color: #fff !important; }
     .draft-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .draft-placeholder {
       aspect-ratio: 4 / 5; border-radius: 16px; border: 2px dashed var(--border);
@@ -686,7 +692,7 @@
         <!-- Generate Action Buttons -->
         <label id="dualSectionBox" style="display:flex; gap:8px; align-items:flex-start; padding:8px 9px; margin-bottom:8px; border:1px solid var(--border); border-radius:9px; background:var(--panel-2); cursor:pointer; font-size:11.5px; line-height:1.45;">
           <input type="checkbox" id="dualSectionToggle" style="margin-top:2px;">
-          <span><b>섹션 1 + 섹션 2 동시 생성</b><br><span style="opacity:.75;">섹션 1 = 기본 컷 · 섹션 2 = 란제리 캠페인 무드 컷 (같은 구도를 두 버전으로, 생성 장수 2배)</span></span>
+          <span><b><span style="color:#60a5fa;">섹션 1</span> + <span style="color:#f87171;">섹션 2</span> 동시 생성</b><br><span style="opacity:.75;">섹션 1 = 기본 컷 · 섹션 2 = 란제리 캠페인 무드 컷 (같은 구도를 두 버전으로, 생성 장수 2배)</span></span>
         </label>
         <div id="generateActions" style="display:flex; flex-direction:column; gap:8px;">
           <button type="button" id="primaryGenBtn" class="btn btn-primary" style="width:100%; padding:13px; font-size:13px; font-weight:800;">
@@ -2381,8 +2387,15 @@
           continue;
         }
 
+        if (draft.section && (i === 0 || (state.drafts[i - 1] || {}).section !== draft.section)) {
+          const hd = document.createElement('div');
+          const col = draft.section === 2 ? '#ef4444' : '#3b82f6';
+          hd.style.cssText = 'grid-column:1/-1; font-weight:800; font-size:13px; padding:6px 10px; border-left:5px solid ' + col + '; color:' + col + '; background:' + (draft.section === 2 ? 'rgba(239,68,68,0.10)' : 'rgba(59,130,246,0.10)') + '; border-radius:6px;' + (i ? ' margin-top:8px;' : '');
+          hd.textContent = draft.section === 2 ? '섹션 2 · 캠페인 무드 컷 (측면 · 얼굴 가림)' : '섹션 1 · 기본 컷 (레퍼런스 얼굴 반영)';
+          grid.appendChild(hd);
+        }
         const card = document.createElement('div');
-        card.className = 'draft-card' + (draft.id === state.selectedDraftId ? ' selected' : '');
+        card.className = 'draft-card' + (draft.section ? ' sec' + draft.section : '') + (draft.id === state.selectedDraftId ? ' selected' : '');
         card.onclick = () => {
           state.selectedDraftId = draft.id;
           state.compareMode = false;
@@ -2398,7 +2411,7 @@
         tl.className = 'draft-top-left';
         const row = document.createElement('div');
         row.style.display = 'flex'; row.style.gap = '4px';
-        const pNum = document.createElement('span'); pNum.className = 'pill'; pNum.textContent = (draft.section ? 'S' + draft.section + ' · ' : '') + '#' + (i + 1);
+        const pNum = document.createElement('span'); pNum.className = 'pill'; pNum.textContent = (draft.section ? '섹션 ' + draft.section + ' · ' : '') + '#' + (i + 1); if (draft.section) pNum.classList.add('pill-sec' + draft.section);
         const pSize = document.createElement('span'); pSize.className = 'pill' + (draft.isUpscaled ? ' pill-emerald' : ''); pSize.textContent = draft.size + (draft.pixelW ? ' · ' + draft.pixelW + '×' + draft.pixelH : '');
         row.appendChild(pNum); row.appendChild(pSize);
         tl.appendChild(row);
