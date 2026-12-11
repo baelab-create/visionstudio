@@ -341,6 +341,7 @@
     .draft-card.sec1.selected { border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59,130,246,0.45); }
     .draft-card.sec2.selected { border-color: #ef4444; box-shadow: 0 0 0 4px rgba(239,68,68,0.45); }
     .draft-card.sec3 { border: 3px solid #10b981; } .draft-card.sec3.selected { border-color: #10b981; box-shadow: 0 0 0 4px rgba(16,185,129,0.45); } .pill-sec3 { background: #059669 !important; color: #fff !important; }
+    .vsel { background:#0a0a0c; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:3px 5px; font-size:11px; }
     .draft-card.sec1:hover { border-color: #60a5fa; } .draft-card.sec2:hover { border-color: #f87171; }
     .pill-sec1 { background: #2563eb !important; color: #fff !important; } .pill-sec2 { background: #dc2626 !important; color: #fff !important; }
     .draft-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -470,7 +471,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-B</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-C</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -801,6 +802,20 @@
                 <div id="upscaledNotice" class="badge badge-emerald" style="display:none; padding:9px 11px; font-size:11px; justify-content:flex-start;">
                   ✓ 4K 초고화질 업스케일이 완료되었습니다. 돋보기로 디테일을 확인하세요!
                 </div>
+              </div>
+
+              <div id="videoBox" style="display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:12px; background:var(--panel); border:1px solid rgba(168,85,247,0.45);">
+                <div style="font-weight:800; font-size:13px; color:#d8b4fe;">🎬 이 컷으로 동영상 만들기 (Grok 이미지→영상)</div>
+                <textarea id="videoPrompt" rows="4" style="width:100%; font-size:11.5px; line-height:1.45; padding:8px; border-radius:8px; background:#0a0a0c; color:var(--text); border:1px solid var(--border); resize:vertical;"></textarea>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; font-size:11px; align-items:center;">
+                  <label>길이 <select id="videoDuration" class="vsel"><option value="5">5초</option><option value="6" selected>6초</option><option value="8">8초</option><option value="10">10초</option><option value="15">15초</option></select></label>
+                  <label>해상도 <select id="videoResolution" class="vsel"><option value="720p" selected>720p</option><option value="480p">480p</option><option value="1080p">1080p (1.5 모델)</option></select></label>
+                  <label>모델 <select id="videoModel" class="vsel"><option value="grok-imagine-video" selected>grok-imagine-video</option><option value="grok-imagine-video-1.5">grok-imagine-video-1.5</option></select></label>
+                </div>
+                <button type="button" id="videoBtn" class="btn" style="width:100%; padding:12px; font-size:13px; font-weight:800; background:#7e22ce; color:#fff; border-color:#a855f7;">🎬 동영상 생성</button>
+                <div id="videoStatus" class="help-text" style="display:none;"></div>
+                <video id="videoPlayer" controls loop playsinline style="display:none; width:100%; border-radius:10px; background:#000;"></video>
+                <button type="button" id="videoDownloadBtn" class="btn btn-emerald" style="display:none; width:100%; padding:10px; font-weight:800;">⬇ 동영상(MP4) 다운로드</button>
               </div>
             </div>
           </div>
@@ -2349,6 +2364,99 @@
       return { url: out, w, h, aiW: info.w, aiH: info.h, resampled: true };
     }
 
+    // ── 동영상 생성 (xAI 이미지→영상, 비동기 요청 후 주기적으로 상태 조회) ──
+    const VIDEO_DEFAULT_PROMPT = 'Lingerie brand lookbook film. The model keeps the same face, hair and garments as in the image. She shifts her weight, turns slowly to show the front and side of the garment, then settles into a calm pose facing the camera. Slow smooth dolly-in, lighting and background unchanged. Natural realistic motion, no morphing, no warping, no added objects or text.';
+    function videoFind(obj, re) {  // 응답 구조가 문서마다 달라, 영상 URL/상태를 구조에 상관없이 탐색
+      let hit = null;
+      const walk = (o) => { if (hit || !o) return; if (typeof o === 'string') { if (re.test(o)) hit = o; return; } if (typeof o === 'object') Object.values(o).forEach(walk); };
+      walk(obj); return hit;
+    }
+    async function handleGenerateVideo() {
+      const draft = state.drafts.find(d => d.id === state.selectedDraftId);
+      if (!draft || (draft.video && draft.video.busy)) return;
+      const { cfg, hasKey } = getActiveProviderInfo();
+      if (!hasKey) { openAiModal(); showError('먼저 [AI 모델 · API 연결 설정]에서 API 키를 입력해 주세요.'); return; }
+      const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey.trim() };
+      const v = draft.video = { busy: true, status: '이미지 준비 중...', url: '', started: Date.now() };
+      const setStatus = (t) => { v.status = t; if (state.selectedDraftId === draft.id) renderVideoBox(draft); };
+      showError(''); renderVideoBox(draft);
+      try {
+        const image = await shrinkForUpload(draft.originalUrl || draft.url, 1536, 0.92);
+        const prompt = ($('videoPrompt').value || '').trim() || VIDEO_DEFAULT_PROMPT;
+        const duration = parseInt($('videoDuration').value, 10) || 6;
+        const base = { model: $('videoModel').value, prompt, duration, resolution: $('videoResolution').value };
+        // 이미지 필드 이름이 문서마다 달라 순서대로 시도, 마지막엔 부가 옵션 제거
+        const bodies = [
+          { ...base, image: { url: image } },
+          { ...base, image_url: image },
+          { ...base, image },
+          { model: base.model, prompt, image: { url: image } }
+        ];
+        let data = null, lastErr = '';
+        for (const body of bodies) {
+          setStatus('xAI에 영상 생성을 요청하는 중...');
+          const res = await fetch('https://api.x.ai/v1/videos/generations', { method: 'POST', headers, body: JSON.stringify(body) });
+          const text = await res.text();
+          let j = null; try { j = JSON.parse(text); } catch {}
+          if (res.ok && j) { data = j; break; }
+          lastErr = 'HTTP ' + res.status + ': ' + ((j && (j.error && (j.error.message || j.error) || j.message || j.detail)) ? (typeof (j.error && j.error.message || j.error || j.message || j.detail) === 'string' ? (j.error && j.error.message || j.error || j.message || j.detail) : JSON.stringify(j).slice(0, 300)) : text.slice(0, 300));
+          if (!(res.status === 400 || res.status === 422) || /moderation|safety|policy/i.test(text)) break;
+        }
+        if (!data) throw new Error(lastErr || '요청 실패');
+        let url = videoFind(data, /^https?:\/\/\S+\.(mp4|webm|mov)(\?\S*)?$/i);
+        const reqId = data.request_id || data.id || (data.data && (data.data.request_id || data.data.id));
+        if (!url && !reqId) throw new Error('응답에서 request_id를 찾지 못했습니다: ' + JSON.stringify(data).slice(0, 300));
+        const T0 = Date.now();
+        while (!url) {
+          if (Date.now() - T0 > 12 * 60 * 1000) throw new Error('12분이 지나도 완료되지 않아 중단했습니다. (request_id: ' + reqId + ')');
+          await new Promise(r => setTimeout(r, 5000));
+          const res = await fetch('https://api.x.ai/v1/videos/' + encodeURIComponent(reqId), { headers });
+          const text = await res.text();
+          let j = null; try { j = JSON.parse(text); } catch {}
+          if (!res.ok && res.status !== 202) {
+            if (res.status >= 500 || res.status === 429) { setStatus('서버 응답 지연 — 다시 확인 중...'); continue; }
+            throw new Error('상태 조회 실패 (HTTP ' + res.status + '): ' + text.slice(0, 300));
+          }
+          url = videoFind(j, /^https?:\/\/\S+\.(mp4|webm|mov)(\?\S*)?$/i) || (j && j.video && j.video.url) || (j && j.url) || '';
+          const st = String((j && (j.status || j.state)) || '').toLowerCase();
+          if (!url && /fail|error|expired|cancel|reject|moderat/.test(st)) throw new Error('영상 생성 실패 (상태: ' + st + ') ' + JSON.stringify(j).slice(0, 300));
+          if (!url) setStatus('영상 생성 중' + (st ? ' (' + st + ')' : '') + ' · ' + Math.round((Date.now() - v.started) / 1000) + '초 경과');
+        }
+        v.url = url; v.busy = false; v.status = '완료 · ' + Math.round((Date.now() - v.started) / 1000) + '초 소요';
+        showToast('동영상 생성 완료');
+      } catch (err) {
+        v.busy = false; v.status = '';
+        const m = String(err.message || err);
+        showError('동영상 생성 오류: ' + (/Failed to fetch|NetworkError/.test(m) ? '브라우저에서 xAI 영상 API를 직접 호출하지 못했습니다(네트워크 또는 CORS 제한).' : m));
+      } finally {
+        if (state.selectedDraftId === draft.id) renderVideoBox(draft);
+      }
+    }
+    function renderVideoBox(draft) {
+      const v = (draft && draft.video) || null;
+      $('videoBtn').disabled = !!(v && v.busy);
+      $('videoBtn').textContent = v && v.busy ? '⏳ 동영상 생성 중...' : (v && v.url ? '🎬 다시 생성' : '🎬 동영상 생성');
+      $('videoStatus').style.display = v && v.status ? 'block' : 'none';
+      $('videoStatus').textContent = v ? v.status : '';
+      const pl = $('videoPlayer');
+      if (v && v.url) { if (pl.getAttribute('src') !== v.url) pl.src = v.url; pl.style.display = 'block'; }
+      else { pl.removeAttribute('src'); pl.style.display = 'none'; }
+      $('videoDownloadBtn').style.display = v && v.url ? 'inline-flex' : 'none';
+    }
+    async function downloadVideo() {
+      const draft = state.drafts.find(d => d.id === state.selectedDraftId);
+      if (!draft || !draft.video || !draft.video.url) return;
+      const name = buildDownloadFilename(draft, Math.max(0, state.drafts.indexOf(draft))).replace(/\.[a-z0-9]+$/i, '') + '-video.mp4';
+      try {
+        const blob = await (await fetch(draft.video.url)).blob();
+        await saveBlob(blob, name);
+      } catch {
+        // 다른 도메인이라 직접 저장이 막히면 새 탭으로 열어 브라우저에서 저장
+        window.open(draft.video.url, '_blank', 'noopener');
+        showToast('새 탭에서 영상을 열었습니다. 영상 위에서 우클릭 → "동영상을 다른 이름으로 저장"을 눌러 주세요.');
+      }
+    }
+
     async function handleUpscaleSelected() {
       const draft = state.drafts.find(d => d.id === state.selectedDraftId);
       if (!draft || draft.isUpscaled || state.isUpscaling || state.isGenerating) return;
@@ -2547,6 +2655,7 @@
       $('upscaleBtn').style.display = draft.isUpscaled ? 'none' : 'inline-flex';
       $('upscaleBtn').disabled = draft.isUpscaling || state.isGenerating || state.isUpscaling;
       $('upscaledNotice').style.display = draft.isUpscaled ? 'inline-flex' : 'none';
+      renderVideoBox(draft);
 
       const fname = buildDownloadFilename(draft, idx);
       const dlLink = $('inspectorDownloadLink');
@@ -2877,6 +2986,9 @@
       $('downloadAllBtn').addEventListener('click', downloadAllIndividually);
 
       $('upscaleBtn').addEventListener('click', handleUpscaleSelected);
+      $('videoPrompt').value = VIDEO_DEFAULT_PROMPT;
+      $('videoBtn').addEventListener('click', handleGenerateVideo);
+      $('videoDownloadBtn').addEventListener('click', downloadVideo);
       $('compareToggleBtn').addEventListener('click', () => {
         state.compareMode = !state.compareMode;
         renderInspector();
