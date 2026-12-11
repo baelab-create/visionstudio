@@ -470,7 +470,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/10-F</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-A</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -1946,7 +1946,7 @@
         'Fine lengthwise knit micro-striations and tiny mesh grain where sharp, slight natural unevenness; mesh opens lighter over kneecap, shin and ankle bone; a few hair-thin creases behind the knee, at the ankle and instep.',
         'Fully matte dry fabric: no gloss, no shine streaks, no wet look, no pattern.',
         'Reinforced toe: ' + c.toe + ' covering only the toes, with a crisp curved boundary line across the base of the toes and a fine tip seam; toes only faintly visible through it; slightly denser sole and rounded heel patch. If the hips are visible: denser ' + c.en + ' brief zone and waistband with a clean boundary line at the top of the thighs. Tight fit, no runs, no sagging.',
-        'COLOUR MATCH: the whole pantyhose from waistband to toes is one colour (' + c.en + '), and any underwear or bodysuit worn with it or showing beneath it is recoloured to the same ' + c.en + ' — keep its cut, fabric and coverage exactly as in the outfit photo and change only the colour, so no other underwear colour shows through.'
+        'PANTY COLOUR: the pantyhose itself is ' + c.en + ' from waistband to toes, and the panty / brief worn under it is always solid opaque BLACK, whatever the hosiery colour — the black panty is clearly seen through the sheer ' + c.en + ' nylon at the hips. Keep the cut and coverage of the panty as in the outfit photo (if the photo shows no separate panty, a plain black brief); change only its colour to black. All other garments keep the colours of the outfit photo.'
       ].filter(Boolean).join(' ');
     }
     // 섹션 3: 포즈·구도를 모델에 맡기는 자유 연출 4컷 (서로 겹치지 않게 방향만 제시)
@@ -2023,7 +2023,7 @@
         goal: 'a polished model pose that presents the product: the garments are unobstructed by arms, hands or hair, fabric lies smooth and well fitted, long clean body lines'
       };
       J.outfit = outfit
-        ? { source: 'image #' + outfit, rule: 'Dress her exactly as in image #' + outfit + ': only the garments visible there, same colours, fabric, lace/pattern, seams, straps, length and fit. Add nothing that is not shown (no shoes, socks, jewellery, bags, belts, outerwear). If no shoes are visible she wears no shoes.' + (hosiery ? ' Exception: stockings and the colour of the underwear follow "hosiery".' : ''), product_detail: 'render fabric texture, lace pattern, stitching and trims sharply, as in product photography' }
+        ? { source: 'image #' + outfit, rule: 'Dress her exactly as in image #' + outfit + ': only the garments visible there, same colours, fabric, lace/pattern, seams, straps, length and fit. Add nothing that is not shown (no shoes, socks, jewellery, bags, belts, outerwear). If no shoes are visible she wears no shoes.' + (hosiery ? ' Exception: the stockings and the panty colour (always black) follow "hosiery".' : ''), product_detail: 'render fabric texture, lace pattern, stitching and trims sharply, as in product photography' }
         : { rule: ctx.hasTextGuide ? 'as described in user_notes; add no extra accessories' : 'simple elegant outfit; add no extra accessories' };
       if (hosiery) J.hosiery = hosiery;
       J.background = bg ? 'Place her naturally inside the room of image #' + bg + ' with matching light and floor contact shadows.'
