@@ -471,7 +471,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-D</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-E</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -707,6 +707,14 @@
             1장 빠른 생성 (2K · 분당 한도 안심)
           </button>
           <div id="batchHint" style="display:none; text-align:center; font-size:10px; color:var(--muted);"></div>
+        </div>
+        <div id="promptHistoryBox" class="card" style="margin-top:12px; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--panel);">
+          <div style="font-weight:800; font-size:12px; margin-bottom:4px;">지시 프롬프트 기록 (클릭하면 다시 사용)</div>
+          <div class="help-text" style="margin-bottom:8px;">프롬프트를 바꿔 생성할 때마다 자동 저장됩니다 · 종류별 최근 10개</div>
+          <div style="font-size:11px; font-weight:700; color:#60a5fa; margin-bottom:4px;">📷 사진 프롬프트</div>
+          <div id="promptHistPhoto" style="display:flex; flex-direction:column; gap:5px; margin-bottom:10px;"></div>
+          <div style="font-size:11px; font-weight:700; color:#d8b4fe; margin-bottom:4px;">🎬 동영상 프롬프트</div>
+          <div id="promptHistVideo" style="display:flex; flex-direction:column; gap:5px;"></div>
         </div>
       </aside>
 
@@ -1567,6 +1575,43 @@
       });
     }
 
+    // ── 사진/동영상 지시 프롬프트 기록 (localStorage, 종류별 최근 10개) ──
+    const PROMPT_HIST_KEY = 'visionstudio_prompt_history_v1';
+    const PROMPT_HIST_MAX = 10;
+    function loadPromptHist() {
+      try { const v = JSON.parse(localStorage.getItem(PROMPT_HIST_KEY) || '{}'); return { photo: Array.isArray(v.photo) ? v.photo : [], video: Array.isArray(v.video) ? v.video : [] }; }
+      catch { return { photo: [], video: [] }; }
+    }
+    function pushPromptHist(kind, text) {
+      text = (text || '').trim();
+      if (!text) return;
+      const h = loadPromptHist();
+      if (h[kind][0] && h[kind][0].text === text) return;
+      h[kind] = [{ text, at: Date.now() }].concat(h[kind].filter(x => x.text !== text)).slice(0, PROMPT_HIST_MAX);
+      try { localStorage.setItem(PROMPT_HIST_KEY, JSON.stringify(h)); } catch {}
+      renderPromptHist();
+    }
+    function renderPromptHist() {
+      const h = loadPromptHist();
+      [['photo', 'promptHistPhoto'], ['video', 'promptHistVideo']].forEach(([kind, id]) => {
+        const box = $(id); if (!box) return;
+        box.innerHTML = '';
+        if (!h[kind].length) { const e = document.createElement('div'); e.className = 'help-text'; e.textContent = '아직 기록이 없습니다.'; box.appendChild(e); return; }
+        h[kind].forEach((item, idx) => {
+          const row = document.createElement('div'); row.style.cssText = 'display:flex; gap:5px; align-items:stretch;';
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn';
+          b.style.cssText = 'flex:1; text-align:left; padding:6px 8px; font-size:11px; line-height:1.4; font-weight:500; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;';
+          b.textContent = item.text; b.title = new Date(item.at).toLocaleString('ko-KR') + '\n' + item.text;
+          b.onclick = () => {
+            if (kind === 'photo') { state.prompt = item.text; $('promptInput').value = item.text; renderTextGuideStatus(); saveUiSettings(); showToast('사진 프롬프트를 불러왔습니다.'); }
+            else { $('videoPrompt').value = item.text; showToast('동영상 프롬프트를 불러왔습니다. 드래프트 상세의 동영상 상자에 적용됐습니다.'); }
+          };
+          const x = document.createElement('button'); x.type = 'button'; x.className = 'mini-btn mini-btn-danger'; x.textContent = '×'; x.title = '기록에서 삭제';
+          x.onclick = () => { const hh = loadPromptHist(); hh[kind].splice(idx, 1); try { localStorage.setItem(PROMPT_HIST_KEY, JSON.stringify(hh)); } catch {} renderPromptHist(); };
+          row.appendChild(b); row.appendChild(x); box.appendChild(row);
+        });
+      });
+    }
     function renderTextGuideStatus() {
       const badge = $('textGuideBadge');
       const desc = $('textGuideDesc');
@@ -2240,6 +2285,7 @@
       const { meta, model } = getActiveProviderInfo();
       const failures = [];
       saveUiSettings();
+      pushPromptHist('photo', state.prompt);
 
       const CONCURRENCY = Math.min(3, angleQueue.length);
       let nextIdx = 0, doneCount = 0, abortErr = null;
@@ -2383,6 +2429,7 @@
       try {
         const image = await shrinkForUpload(draft.originalUrl || draft.url, 1536, 0.92);
         const prompt = ($('videoPrompt').value || '').trim() || VIDEO_DEFAULT_PROMPT;
+        pushPromptHist('video', prompt);
         const duration = parseInt($('videoDuration').value, 10) || 6;
         const base = { model: $('videoModel').value, prompt, duration, resolution: $('videoResolution').value };
         // 이미지 필드 이름이 문서마다 달라 순서대로 시도, 마지막엔 부가 옵션 제거
@@ -2985,6 +3032,9 @@
       });
       $('skinTextureCheck').addEventListener('change', (e) => { state.realism.naturalSkinTexture = e.target.checked; });
       $('promptInput').addEventListener('input', (e) => { state.prompt = e.target.value; });
+      $('promptInput').addEventListener('change', (e) => pushPromptHist('photo', e.target.value));
+      $('videoPrompt').addEventListener('change', (e) => { if (e.target.value.trim() !== VIDEO_DEFAULT_PROMPT) pushPromptHist('video', e.target.value); });
+      renderPromptHist();
 
       $('primaryGenBtn').addEventListener('click', () => {
         const cnt = state.cameraAngles.length;
