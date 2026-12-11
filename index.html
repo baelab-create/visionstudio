@@ -470,7 +470,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-A</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-B</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -1988,7 +1988,7 @@
         project: {
           purpose: 'Lookbook / product-detail-page photography for an adult women\'s lingerie and apparel brand',
           hero_product: 'the lingerie and garments worn by the model — they must be shown clearly and accurately',
-          model: 'one adult woman (the brand\'s virtual model), professional fashion model' + (faceMode === 'profile' ? '. FACELESS MODEL: her face is not shown in this picture — strict side profile with an updo and loose strands hiding the face' : faceMode === 'mask' ? '. FACE-COVERED MODEL: her face is not revealed in this picture — a black face mask covers the nose, mouth, cheeks and chin' : ''),
+          model: 'one adult woman (the brand\'s virtual model), professional fashion model' + (faceMode === 'profile' ? '. FACELESS MODEL: her face is not shown in this picture — strict side profile with an updo and loose strands hiding the face' : faceMode === 'mask' ? '. MASKED MODEL: a black face mask covers the nose, mouth, cheeks and chin; her eyes and eyebrows are clearly visible above the mask' : ''),
           output: base ? 'the same photograph re-rendered at maximum resolution' : 'ONE photorealistic photograph of ONE woman'
         },
         image_roles: roles,
@@ -2000,10 +2000,10 @@
         if (hosiery) J.hosiery = 'Keep the hosiery exactly as in the draft, with finer real nylon detail. ' + hosiery;
         return JSON.stringify(J, null, 1);
       }
-      if (faceMode === 'mask') J.head = { direction: 'toward the camera or a slight three-quarter turn', face_visible: false, face_covering: 'black face mask — the face below the eyes is never shown', identity: 'an anonymous virtual adult model with a generic invented face — no face reference is used for this picture',
+      if (faceMode === 'mask') J.head = { direction: 'toward the camera or a slight three-quarter turn', eyes_and_eyebrows_visible: true, face_covering: 'black face mask — only the face below the eyes is covered', identity: 'an anonymous virtual adult model with a generic invented face — no face reference is used for this picture',
         mask: 'She wears a plain matte BLACK fabric face mask (seamless ear-loop fashion mask) that fully covers the nose, mouth, cheeks and chin, fitting snugly from the bridge of the nose to under the chin. The mask stays on and correctly positioned; no logo or pattern on it.',
-        hair: 'Long straight dark brown hair worn down with a natural parting, some strands falling along the sides of the face.',
-        rule: 'Only the eyes, eyebrows and forehead are visible above the mask, with a calm natural gaze. Natural fair skin tone consistent over the whole body.' };
+        hair: 'Long straight dark brown hair worn down with a natural parting, falling along the sides of the face behind the cheeks, leaving the eyes and eyebrows uncovered.',
+        rule: 'Both eyes, both eyebrows and the forehead are fully visible above the mask and rendered sharp and detailed: natural eye shape with clear irises, lashes and neat natural eyebrows, a calm confident gaze toward the camera. Hair must not fall over the eyes or eyebrows, and the mask must not ride up over the eyes. Natural fair skin tone consistent over the whole body.' };
       else if (faceMode === 'profile') J.head = { direction: 'strict side profile, turned 90 degrees or more away from the camera', face_visible: false, identity: 'an anonymous virtual adult model — no face reference is used for this picture',
         hair: 'Dark brown hair in a loose, slightly messy high bun (casual updo) at the crown. Soft side-swept bangs and long loose face-framing strands hang down in front of the ear and along the temple, cheek and jaw, with fine baby hairs and wisps at the hairline and nape. The nape and neck line are exposed.',
         rule: 'Measured relative to the CAMERA (not to her body), the head is rotated a full 90 degrees or more, chin slightly down, so the camera sees the side and back of the head. A diagonal or three-quarter view of the face is wrong. The bangs and side strands fall across the forehead, eye area and cheek so the face cannot be recognised: no eye and no full facial features are visible — at most the tip of the nose, the lips edge, the jawline and an ear appear between strands. No mirror or reflection shows her face. Neck and shoulders natural and relaxed; natural fair skin tone consistent over the whole body.' };
