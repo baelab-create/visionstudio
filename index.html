@@ -471,7 +471,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-C</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-D</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -2422,7 +2422,12 @@
           if (!url && /fail|error|expired|cancel|reject|moderat/.test(st)) throw new Error('영상 생성 실패 (상태: ' + st + ') ' + JSON.stringify(j).slice(0, 300));
           if (!url) setStatus('영상 생성 중' + (st ? ' (' + st + ')' : '') + ' · ' + Math.round((Date.now() - v.started) / 1000) + '초 경과');
         }
-        v.url = url; v.busy = false; v.status = '완료 · ' + Math.round((Date.now() - v.started) / 1000) + '초 소요';
+        v.url = url;
+        setStatus('영상 파일을 내려받는 중...');
+        v.blob = await fetchVideoBlob(url, headers);
+        if (v.blob) v.playUrl = URL.createObjectURL(v.blob);
+        v.busy = false;
+        v.status = '완료 · ' + Math.round((Date.now() - v.started) / 1000) + '초 소요' + (v.blob ? ' · ' + (v.blob.size / 1048576).toFixed(1) + 'MB' : ' · 주의: 브라우저 보안 제한으로 영상 파일을 직접 받지 못해, 다운로드는 새 탭에서 수동 저장해야 합니다');
         showToast('동영상 생성 완료');
       } catch (err) {
         v.busy = false; v.status = '';
@@ -2432,6 +2437,13 @@
         if (state.selectedDraftId === draft.id) renderVideoBox(draft);
       }
     }
+    async function fetchVideoBlob(url, headers) {
+      // 영상 주소가 다른 도메인이라 실패할 수 있음: 일반 요청 → 인증 헤더 포함 요청 순으로 시도
+      for (const opt of [{ referrerPolicy: 'no-referrer' }, { headers: { Authorization: headers.Authorization } }]) {
+        try { const r = await fetch(url, opt); if (r.ok) { const b = await r.blob(); if (b && b.size > 1000) return b.type ? b : new Blob([b], { type: 'video/mp4' }); } } catch {}
+      }
+      return null;
+    }
     function renderVideoBox(draft) {
       const v = (draft && draft.video) || null;
       $('videoBtn').disabled = !!(v && v.busy);
@@ -2439,7 +2451,8 @@
       $('videoStatus').style.display = v && v.status ? 'block' : 'none';
       $('videoStatus').textContent = v ? v.status : '';
       const pl = $('videoPlayer');
-      if (v && v.url) { if (pl.getAttribute('src') !== v.url) pl.src = v.url; pl.style.display = 'block'; }
+      const src = v && (v.playUrl || v.url);
+      if (src) { if (pl.getAttribute('src') !== src) pl.src = src; pl.style.display = 'block'; }
       else { pl.removeAttribute('src'); pl.style.display = 'none'; }
       $('videoDownloadBtn').style.display = v && v.url ? 'inline-flex' : 'none';
     }
@@ -2447,13 +2460,15 @@
       const draft = state.drafts.find(d => d.id === state.selectedDraftId);
       if (!draft || !draft.video || !draft.video.url) return;
       const name = buildDownloadFilename(draft, Math.max(0, state.drafts.indexOf(draft))).replace(/\.[a-z0-9]+$/i, '') + '-video.mp4';
-      try {
-        const blob = await (await fetch(draft.video.url)).blob();
+      // 사진과 같은 저장 폴더 사용. 폴더 권한 확인은 클릭 직후(사용자 동작이 유효할 때) 먼저 처리
+      if (saveDirHandle) { try { if (await saveDirHandle.queryPermission({ mode: 'readwrite' }) !== 'granted') await saveDirHandle.requestPermission({ mode: 'readwrite' }); } catch {} }
+      const blob = draft.video.blob || (draft.video.blob = await fetchVideoBlob(draft.video.url, { Authorization: 'Bearer ' + (getActiveProviderInfo().cfg.apiKey || '').trim() }));
+      if (blob) {
         await saveBlob(blob, name);
-      } catch {
-        // 다른 도메인이라 직접 저장이 막히면 새 탭으로 열어 브라우저에서 저장
+        showToast(saveDirHandle ? '"' + saveDirHandle.name + '" 폴더에 동영상을 저장했습니다.' : '동영상을 다운로드했습니다.');
+      } else {
         window.open(draft.video.url, '_blank', 'noopener');
-        showToast('새 탭에서 영상을 열었습니다. 영상 위에서 우클릭 → "동영상을 다른 이름으로 저장"을 눌러 주세요.');
+        showError('브라우저 보안 제한(CORS)으로 영상 파일을 직접 받을 수 없어 저장 폴더에 넣지 못했습니다. 새 탭에서 열린 영상 위에서 우클릭 → "동영상을 다른 이름으로 저장"으로 폴더를 직접 선택해 주세요.');
       }
     }
 
