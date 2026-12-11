@@ -471,7 +471,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-E</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-F</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -822,7 +822,7 @@
                 </div>
                 <button type="button" id="videoBtn" class="btn" style="width:100%; padding:12px; font-size:13px; font-weight:800; background:#7e22ce; color:#fff; border-color:#a855f7;">🎬 동영상 생성</button>
                 <div id="videoStatus" class="help-text" style="display:none;"></div>
-                <video id="videoPlayer" controls loop playsinline style="display:none; width:100%; border-radius:10px; background:#000;"></video>
+                <video id="videoPlayer" controls controlsList="nodownload" disablePictureInPicture loop playsinline style="display:none; width:100%; border-radius:10px; background:#000;"></video>
                 <button type="button" id="videoDownloadBtn" class="btn btn-emerald" style="display:none; width:100%; padding:10px; font-weight:800;">⬇ 동영상(MP4) 다운로드</button>
               </div>
             </div>
@@ -2473,8 +2473,11 @@
         setStatus('영상 파일을 내려받는 중...');
         v.blob = await fetchVideoBlob(url, headers);
         if (v.blob) v.playUrl = URL.createObjectURL(v.blob);
+        const auto = await autoSaveVideo(draft);
         v.busy = false;
-        v.status = '완료 · ' + Math.round((Date.now() - v.started) / 1000) + '초 소요' + (v.blob ? ' · ' + (v.blob.size / 1048576).toFixed(1) + 'MB' : ' · 주의: 브라우저 보안 제한으로 영상 파일을 직접 받지 못해, 다운로드는 새 탭에서 수동 저장해야 합니다');
+        v.status = '완료 · ' + Math.round((Date.now() - v.started) / 1000) + '초 소요' + (v.blob
+          ? ' · ' + (v.blob.size / 1048576).toFixed(1) + 'MB' + (auto ? ' · "' + saveDirHandle.name + '" 폴더에 자동 저장됨 (' + v.savedAs + ')' : (saveDirHandle ? ' · 아래 다운로드 버튼을 누르면 "' + saveDirHandle.name + '" 폴더에 저장됩니다' : ''))
+          : ' · [진단] 영상 파일 직접 받기 실패: ' + lastVideoFetchError + ' → xAI 영상 서버가 브라우저 다운로드를 막고 있어 폴더 저장 불가');
         showToast('동영상 생성 완료');
       } catch (err) {
         v.busy = false; v.status = '';
@@ -2484,12 +2487,33 @@
         if (state.selectedDraftId === draft.id) renderVideoBox(draft);
       }
     }
+    let lastVideoFetchError = '';
     async function fetchVideoBlob(url, headers) {
-      // 영상 주소가 다른 도메인이라 실패할 수 있음: 일반 요청 → 인증 헤더 포함 요청 순으로 시도
-      for (const opt of [{ referrerPolicy: 'no-referrer' }, { headers: { Authorization: headers.Authorization } }]) {
-        try { const r = await fetch(url, opt); if (r.ok) { const b = await r.blob(); if (b && b.size > 1000) return b.type ? b : new Blob([b], { type: 'video/mp4' }); } } catch {}
+      // 영상 주소가 다른 도메인이라 실패할 수 있음: 캐시 미사용 요청 → 인증 헤더 포함 요청 순으로 시도
+      lastVideoFetchError = '';
+      for (const opt of [{ cache: 'no-store', referrerPolicy: 'no-referrer' }, { cache: 'no-store', credentials: 'omit' }, { cache: 'no-store', headers: { Authorization: headers.Authorization } }]) {
+        try {
+          const r = await fetch(url, opt);
+          if (r.ok) { const b = await r.blob(); if (b && b.size > 1000) return b.type ? b : new Blob([b], { type: 'video/mp4' }); lastVideoFetchError = '빈 파일'; }
+          else lastVideoFetchError = 'HTTP ' + r.status;
+        } catch (err) { lastVideoFetchError = String(err && err.message || err); }
       }
       return null;
+    }
+    function videoFileName(draft) {
+      return buildDownloadFilename(draft, Math.max(0, state.drafts.indexOf(draft))).replace(/\.[a-z0-9]+$/i, '') + '-video.mp4';
+    }
+    // 저장 폴더 권한이 이미 허용된 상태면 생성 직후 자동 저장 (클릭 불필요)
+    async function autoSaveVideo(draft) {
+      const v = draft.video;
+      if (!v || !v.blob || !saveDirHandle) return false;
+      try {
+        if (await saveDirHandle.queryPermission({ mode: 'readwrite' }) !== 'granted') return false;
+        const name = videoFileName(draft);
+        const fh = await saveDirHandle.getFileHandle(name, { create: true });
+        const w = await fh.createWritable(); await w.write(v.blob); await w.close();
+        v.savedAs = name; return true;
+      } catch { return false; }
     }
     function renderVideoBox(draft) {
       const v = (draft && draft.video) || null;
@@ -2506,7 +2530,7 @@
     async function downloadVideo() {
       const draft = state.drafts.find(d => d.id === state.selectedDraftId);
       if (!draft || !draft.video || !draft.video.url) return;
-      const name = buildDownloadFilename(draft, Math.max(0, state.drafts.indexOf(draft))).replace(/\.[a-z0-9]+$/i, '') + '-video.mp4';
+      const name = videoFileName(draft);
       // 사진과 같은 저장 폴더 사용. 폴더 권한 확인은 클릭 직후(사용자 동작이 유효할 때) 먼저 처리
       if (saveDirHandle) { try { if (await saveDirHandle.queryPermission({ mode: 'readwrite' }) !== 'granted') await saveDirHandle.requestPermission({ mode: 'readwrite' }); } catch {} }
       const blob = draft.video.blob || (draft.video.blob = await fetchVideoBlob(draft.video.url, { Authorization: 'Bearer ' + (getActiveProviderInfo().cfg.apiKey || '').trim() }));
