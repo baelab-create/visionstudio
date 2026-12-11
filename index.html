@@ -471,7 +471,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-F</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/11-G</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -2539,7 +2539,7 @@
         showToast(saveDirHandle ? '"' + saveDirHandle.name + '" 폴더에 동영상을 저장했습니다.' : '동영상을 다운로드했습니다.');
       } else {
         window.open(draft.video.url, '_blank', 'noopener');
-        showError('브라우저 보안 제한(CORS)으로 영상 파일을 직접 받을 수 없어 저장 폴더에 넣지 못했습니다. 새 탭에서 열린 영상 위에서 우클릭 → "동영상을 다른 이름으로 저장"으로 폴더를 직접 선택해 주세요.');
+        showToast('새 탭에서 영상을 열었습니다. 영상 위에서 우클릭 → "동영상을 다른 이름으로 저장"을 누르면 Chrome 다운로드 폴더에 저장됩니다.');
       }
     }
 
