@@ -471,7 +471,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/12-B</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/12-C</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -2005,8 +2005,8 @@
         'Realistic nylon like a hosiery product photo, not body paint: density rises toward every silhouette edge (' + c.edge + ', fading inward over 1–2 cm) while the camera-facing centre of thigh, knee, shin and instep is the most transparent; overlapping legs look denser.',
         'Fine lengthwise knit micro-striations and tiny mesh grain where sharp, slight natural unevenness; mesh opens lighter over kneecap, shin and ankle bone; a few hair-thin creases behind the knee, at the ankle and instep.',
         'Fully matte dry fabric: no gloss, no shine streaks, no wet look, no pattern.',
-        'Reinforced toe: ' + c.toe + ' covering only the toes, with a crisp curved boundary line across the base of the toes and a fine tip seam; toes only faintly visible through it; slightly denser sole and rounded heel patch. If the hips are visible: denser ' + c.en + ' brief zone and waistband with a clean boundary line at the top of the thighs. Tight fit, no runs, no sagging.',
-        'PANTY COLOUR: the pantyhose itself is ' + c.en + ' from waistband to toes, and the panty / brief worn under it is always solid opaque BLACK, whatever the hosiery colour — the black panty is clearly seen through the sheer ' + c.en + ' nylon at the hips. Keep the cut and coverage of the panty as in the outfit photo (if the photo shows no separate panty, a plain black brief); change only its colour to black. All other garments keep the colours of the outfit photo.'
+        'Reinforced toe: ' + c.toe + ' covering only the toes, with a crisp curved boundary line across the base of the toes and a fine tip seam; toes only faintly visible through it; slightly denser sole and rounded heel patch. If the hips are visible: fully opaque ' + c.en + ' built-in brief section and plain waistband with a clean boundary line at the top of the thighs. Tight fit, no runs, no sagging.',
+        'NO SEPARATE PANTY: do not draw any panty, brief, thong or other underwear under or over the pantyhose, even if the outfit photo shows one — no panty lines, no second colour at the hips. The pantyhose is a one-piece garment whose own built-in brief section (from the waistband down to the top of the thighs) is knitted dense and fully OPAQUE in ' + c.en + ', giving complete coverage of the hips like a plain brief, and ending in a clean boundary line where the sheer leg begins. All garments above the waist keep the design and colours of the outfit photo.'
       ].filter(Boolean).join(' ');
     }
     // 섹션 3: 포즈·구도를 모델에 맡기는 자유 연출 4컷 (서로 겹치지 않게 방향만 제시)
@@ -2083,7 +2083,7 @@
         goal: 'a polished model pose that presents the product: the garments are unobstructed by arms, hands or hair, fabric lies smooth and well fitted, long clean body lines'
       };
       J.outfit = outfit
-        ? { source: 'image #' + outfit, rule: 'Dress her exactly as in image #' + outfit + ': only the garments visible there, same colours, fabric, lace/pattern, seams, straps, length and fit. Add nothing that is not shown (no shoes, socks, jewellery, bags, belts, outerwear). If no shoes are visible she wears no shoes.' + (hosiery ? ' Exception: the stockings and the panty colour (always black) follow "hosiery".' : ''), product_detail: 'render fabric texture, lace pattern, stitching and trims sharply, as in product photography' }
+        ? { source: 'image #' + outfit, rule: 'Dress her exactly as in image #' + outfit + ': only the garments visible there, same colours, fabric, lace/pattern, seams, straps, length and fit. Add nothing that is not shown (no shoes, socks, jewellery, bags, belts, outerwear). If no shoes are visible she wears no shoes.' + (hosiery ? ' Exception: the stockings follow "hosiery", and no separate panty is worn with them (the pantyhose has its own opaque brief section).' : ''), product_detail: 'render fabric texture, lace pattern, stitching and trims sharply, as in product photography' }
         : { rule: ctx.hasTextGuide ? 'as described in user_notes; add no extra accessories' : 'simple elegant outfit; add no extra accessories' };
       J.skin_tone = 'Korean fair "glass skin": very bright, clear and TRANSLUCENT with a high white tone — luminous milky-white / porcelain with a cool-neutral (slightly pink, never yellow or tan) undertone, dewy and clean as if lit from within. Exactly the same bright translucent tone on the face, neck, chest, arms, hands, torso, legs and feet: no tan, no tan lines, no yellowish, dull, darker or redder patches, no difference between face and body. Still real skin with fine texture and natural soft shading — not grey, not flat chalk-white and not overexposed; the garments keep their true colours. Bare skin stays this bright even next to the hosiery, so the stockings stand out clearly against it.';
       if (hosiery) J.hosiery = hosiery;
