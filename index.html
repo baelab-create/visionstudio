@@ -471,7 +471,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/12-C</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/12-D</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -582,6 +582,10 @@
                 <button type="button" id="hosieryOffBtn" style="padding:5px 12px; font-size:11px; font-weight:800;">OFF</button>
               </div>
               <input type="checkbox" id="hosieryToggle" style="display:none;" />
+            </div>
+            <div id="hosieryTypeRow" class="grid-2" style="gap:6px;">
+              <button type="button" class="choice-btn center" data-hosiery-type="pantyhose">팬티스타킹</button>
+              <button type="button" class="choice-btn center" data-hosiery-type="bodysuit">시스루 바디슈트 + 허벅지 스타킹</button>
             </div>
             <div id="hosieryDenierRow" class="grid-2" style="gap:6px;">
               <button type="button" class="choice-btn center" data-hosiery-denier="5">5D 초시스루</button>
@@ -993,7 +997,7 @@
       backgroundImage: EMBEDDED_STUDIO_DATA.backgrounds[0]?.url || null,
       customBackgroundImage: null,
       cameraAngles: [],
-      hosiery: { enabled: true, color: 'black', denier: '5' },
+      hosiery: { enabled: true, color: 'black', denier: '5', type: 'pantyhose' },
       ratio: '4:5',
       prompt: '한국 20대 여성 모델, 자연스러운 미소, 세련된 포트레이트',
       realism: {
@@ -1272,7 +1276,7 @@
         state.dualSection = !!v.dualSection;
         state.section3 = !!v.section3;
         state.faceMode = ['ref', 'profile', 'mask'].includes(v.faceMode) ? v.faceMode : 'ref';
-        if (v.hosiery && typeof v.hosiery === 'object') state.hosiery = { enabled: v.hosiery.enabled !== false, color: HOSIERY_COLORS[v.hosiery.color] ? v.hosiery.color : 'black', denier: v.hosiery.denier === '15' ? '15' : '5' };
+        if (v.hosiery && typeof v.hosiery === 'object') state.hosiery = { enabled: v.hosiery.enabled !== false, color: HOSIERY_COLORS[v.hosiery.color] ? v.hosiery.color : 'black', denier: v.hosiery.denier === '15' ? '15' : '5', type: v.hosiery.type === 'bodysuit' ? 'bodysuit' : 'pantyhose' };
 
       } catch {}
     }
@@ -2000,6 +2004,15 @@
       const c = HOSIERY_COLORS[state.hosiery.color] || HOSIERY_COLORS.black;
       const D = hosieryDenierLabel();
       const see = D === '5D' ? 'the thinnest barely-there grade, about 80–90% of the skin tone shows through (sheer black reads as a clearly visible smoky charcoal film over the fair skin, never opaque black)' : 'about 60–70% of the skin tone shows through';
+      if (state.hosiery.type === 'bodysuit') return [
+        'HOSIERY SET (must, overrides the underwear and stockings in the photos): a matching ' + c.en + ' two-piece set — (1) a sheer mesh BODYSUIT and (2) THIGH-HIGH stockings.',
+        'BODYSUIT: a fitted sleeveless (thin-strap) bodysuit made of fine sheer ' + c.en + ' stretch mesh / tulle, ' + D + '-like sheerness on the waist, sides, back and upper chest, where the skin softly shows through. It is a real lingerie product with built-in coverage: lined OPAQUE ' + c.en + ' bust cups and a lined OPAQUE ' + c.en + ' brief / gusset section, so the chest and the hips are fully covered while the rest is sheer. High-cut leg line, clean bound edges, fine seams, smooth second-skin fit; no other underwear is worn under or over it.',
+        'THIGH-HIGH STOCKINGS: ' + D + ' ultra-sheer ' + c.en + ' stockings on both legs that END AT THE UPPER THIGH with a plain flat stay-up welt band about 5 cm wide in denser ' + c.en + ' (no lace, no garter belt, no suspender straps) — ' + see + '; legs read as ' + c.veil + '. A strip of bare skin is visible between the stocking bands and the leg line of the bodysuit.',
+        'Realistic nylon like a hosiery product photo, not body paint: density rises toward every silhouette edge (' + c.edge + ', fading inward over 1–2 cm) while the camera-facing centre of thigh, knee, shin and instep is the most transparent. Fine lengthwise knit micro-striations and tiny mesh grain; fully matte dry fabric, no gloss, no wet look, no pattern.',
+        'Reinforced toe: ' + c.toe + ' covering only the toes, with a crisp curved boundary line across the base of the toes and a fine tip seam; slightly denser sole and rounded heel patch. Tight fit, no runs, no sagging, both bands at the same height.',
+        c.not ? c.not.replace(/pantyhose/g, 'stockings and bodysuit') : '',
+        'If the outfit photo shows outer garments (for example a shirt, skirt or jacket), they are worn over this set unchanged; underwear and stockings in the photo are replaced by this set.'
+      ].filter(Boolean).join(' ').replace(/pantyhose/g, 'stockings');
       return [
         'HOSIERY (must, overrides any stockings in the photos): ' + D + ' ultra-sheer ' + c.en + ' pantyhose on both legs — ' + see + '; legs read as ' + c.veil + '. ' + c.not,
         'Realistic nylon like a hosiery product photo, not body paint: density rises toward every silhouette edge (' + c.edge + ', fading inward over 1–2 cm) while the camera-facing centre of thigh, knee, shin and instep is the most transparent; overlapping legs look denser.',
@@ -2083,7 +2096,7 @@
         goal: 'a polished model pose that presents the product: the garments are unobstructed by arms, hands or hair, fabric lies smooth and well fitted, long clean body lines'
       };
       J.outfit = outfit
-        ? { source: 'image #' + outfit, rule: 'Dress her exactly as in image #' + outfit + ': only the garments visible there, same colours, fabric, lace/pattern, seams, straps, length and fit. Add nothing that is not shown (no shoes, socks, jewellery, bags, belts, outerwear). If no shoes are visible she wears no shoes.' + (hosiery ? ' Exception: the stockings follow "hosiery", and no separate panty is worn with them (the pantyhose has its own opaque brief section).' : ''), product_detail: 'render fabric texture, lace pattern, stitching and trims sharply, as in product photography' }
+        ? { source: 'image #' + outfit, rule: 'Dress her exactly as in image #' + outfit + ': only the garments visible there, same colours, fabric, lace/pattern, seams, straps, length and fit. Add nothing that is not shown (no shoes, socks, jewellery, bags, belts, outerwear). If no shoes are visible she wears no shoes.' + (hosiery ? ' Exception: the stockings follow "hosiery", and no separate panty is worn with them (see "hosiery").' : ''), product_detail: 'render fabric texture, lace pattern, stitching and trims sharply, as in product photography' }
         : { rule: ctx.hasTextGuide ? 'as described in user_notes; add no extra accessories' : 'simple elegant outfit; add no extra accessories' };
       J.skin_tone = 'Korean fair "glass skin": very bright, clear and TRANSLUCENT with a high white tone — luminous milky-white / porcelain with a cool-neutral (slightly pink, never yellow or tan) undertone, dewy and clean as if lit from within. Exactly the same bright translucent tone on the face, neck, chest, arms, hands, torso, legs and feet: no tan, no tan lines, no yellowish, dull, darker or redder patches, no difference between face and body. Still real skin with fine texture and natural soft shading — not grey, not flat chalk-white and not overexposed; the garments keep their true colours. Bare skin stays this bright even next to the hosiery, so the stockings stand out clearly against it.';
       if (hosiery) J.hosiery = hosiery;
@@ -3132,6 +3145,11 @@
           b.classList.toggle('selected', b.dataset.hosieryDenier === (state.hosiery.denier === '15' ? '15' : '5'));
           b.disabled = !state.hosiery.enabled;
         });
+        document.querySelectorAll('[data-hosiery-type]').forEach(b => {
+          b.classList.toggle('selected', b.dataset.hosieryType === (state.hosiery.type === 'bodysuit' ? 'bodysuit' : 'pantyhose'));
+          b.disabled = !state.hosiery.enabled;
+        });
+        $('hosieryTypeRow').style.opacity = state.hosiery.enabled ? '1' : '0.4';
         document.querySelectorAll('[data-hosiery-color]').forEach(b => {
           b.classList.toggle('selected', b.dataset.hosieryColor === state.hosiery.color);
           b.disabled = !state.hosiery.enabled;
@@ -3152,6 +3170,7 @@
       $('dualSectionToggle').checked = !!state.dualSection;
       $('dualSectionToggle').addEventListener('change', (e) => { state.dualSection = e.target.checked; saveUiSettings(); showToast(state.dualSection ? '섹션 2 ON — 모델 회전 4컷 추가 생성' : '섹션 2 OFF'); });
       $('hosieryBox').addEventListener('click', (e) => e.stopPropagation());
+      document.querySelectorAll('[data-hosiery-type]').forEach(b => b.addEventListener('click', () => { state.hosiery.type = b.dataset.hosieryType; syncHosieryUi(); saveUiSettings(); }));
       $('hosieryToggle').addEventListener('change', (e) => { state.hosiery.enabled = e.target.checked; syncHosieryUi(); saveUiSettings(); });
       document.querySelectorAll('[data-hosiery-denier]').forEach(b => b.addEventListener('click', () => {
         state.hosiery.denier = b.dataset.hosieryDenier; syncHosieryUi(); saveUiSettings();
