@@ -471,7 +471,7 @@
           <div class="brand-title">
             <h1>VisionStudio</h1>
             <span class="badge">Standalone HTML</span>
-            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/12-A</span>
+            <span class="badge" id="buildBadge" style="background:#065f46; color:#d1fae5;">버전 12/12-B</span>
             <span id="headerModelBadge" class="badge badge-zinc">Gemini</span>
           </div>
           <div class="brand-sub">멀티 AI 모델 패션 화보 &amp; 극사실 스튜디오 (단독 실행 버전)</div>
@@ -1281,7 +1281,7 @@
     // 스타킹 색상별 사양 (두께는 5D/15D 선택)
     const HOSIERY_COLORS = {
       black: { ko: '블랙', en: 'BLACK', not: '',
-        veil: 'skin seen through a light smoky-black veil',
+        veil: 'a clearly visible translucent smoky BLACK veil over the very fair skin — the legs read distinctly darker and cooler (charcoal / smoky grey-black with skin glowing through) than the bright bare skin of the arms and torso, so the tonal step between stockinged legs and bare skin is obvious at first glance',
         edge: 'ONLY the outer edges/contours of the legs, where the nylon is seen at a grazing angle, appear distinctly darker black',
         toe: 'a darker, denser, near-opaque black toe box' },
       white: { ko: '화이트', en: 'WHITE', not: 'The hosiery color is WHITE — NOT black, NOT gray, NOT nude. If the reference photo shows black stockings, RECOLOR them to white while keeping the same sheerness, texture and toe detail.',
@@ -1289,7 +1289,7 @@
         edge: 'the outer edges/contours of the legs, where the nylon is seen at a grazing angle, appear brighter, more solid OPAQUE WHITE, forming visible white outlines along the calves and thighs',
         toe: 'a denser, clearly visible OPAQUE BRIGHT-WHITE reinforced toe box (whiter than the rest of the foot)' },
       nude: { ko: '살색', en: 'NUDE / SKIN-TONE BEIGE', not: 'The hosiery color is NUDE BEIGE (skin-tone) — NOT black, NOT white, NOT gray; the model must still be clearly WEARING pantyhose (not bare legs). If the reference photo shows black stockings, RECOLOR them to nude beige while keeping the same sheerness, texture and toe detail.',
-        veil: 'skin covered by a thin even BEIGE nylon layer — the legs look slightly more uniform, a half-tone warmer/tanner and smoother than the bare skin of the arms and face, which makes the hosiery recognizable',
+        veil: 'skin covered by an even warm BEIGE nylon layer — the legs are clearly TWO TONES warmer and deeper (soft honey / light caramel beige) than the very fair, milky-white bare skin of the arms, torso and face, and look smoother and more uniform; the tonal step between stockinged legs and bare skin is obvious at first glance, with a visible colour change at the waistband',
         edge: 'the outer contours show a deeper caramel-beige tint where the nylon overlaps at a grazing angle, plus a visible fine matte knit texture (no shine)',
         toe: 'a clearly visible DARKER BEIGE / light-brown reinforced toe box with a seam line across the toes — the key cue that proves nude pantyhose are worn' }
     };
@@ -1999,7 +1999,7 @@
       if (!state.hosiery || !state.hosiery.enabled) return '';
       const c = HOSIERY_COLORS[state.hosiery.color] || HOSIERY_COLORS.black;
       const D = hosieryDenierLabel();
-      const see = D === '5D' ? 'the thinnest barely-there grade, about 80–90% of the skin tone shows through (sheer black reads as a warm smoky brown-gray film, never pure black)' : 'about 60–70% of the skin tone shows through';
+      const see = D === '5D' ? 'the thinnest barely-there grade, about 80–90% of the skin tone shows through (sheer black reads as a clearly visible smoky charcoal film over the fair skin, never opaque black)' : 'about 60–70% of the skin tone shows through';
       return [
         'HOSIERY (must, overrides any stockings in the photos): ' + D + ' ultra-sheer ' + c.en + ' pantyhose on both legs — ' + see + '; legs read as ' + c.veil + '. ' + c.not,
         'Realistic nylon like a hosiery product photo, not body paint: density rises toward every silhouette edge (' + c.edge + ', fading inward over 1–2 cm) while the camera-facing centre of thigh, knee, shin and instep is the most transparent; overlapping legs look denser.',
@@ -2085,7 +2085,7 @@
       J.outfit = outfit
         ? { source: 'image #' + outfit, rule: 'Dress her exactly as in image #' + outfit + ': only the garments visible there, same colours, fabric, lace/pattern, seams, straps, length and fit. Add nothing that is not shown (no shoes, socks, jewellery, bags, belts, outerwear). If no shoes are visible she wears no shoes.' + (hosiery ? ' Exception: the stockings and the panty colour (always black) follow "hosiery".' : ''), product_detail: 'render fabric texture, lace pattern, stitching and trims sharply, as in product photography' }
         : { rule: ctx.hasTextGuide ? 'as described in user_notes; add no extra accessories' : 'simple elegant outfit; add no extra accessories' };
-      J.skin_tone = 'Very bright, fair, luminous porcelain skin — the lightest natural tone, clean and even with a soft healthy glow. Exactly the same very fair tone on the face, neck, chest, arms, hands, torso, legs and feet: no tan, no tan lines, no darker or redder patches, no difference between face and body. Still real skin with fine texture, not grey, not chalk-white and not overexposed; the garments keep their true colours.';
+      J.skin_tone = 'Korean fair "glass skin": very bright, clear and TRANSLUCENT with a high white tone — luminous milky-white / porcelain with a cool-neutral (slightly pink, never yellow or tan) undertone, dewy and clean as if lit from within. Exactly the same bright translucent tone on the face, neck, chest, arms, hands, torso, legs and feet: no tan, no tan lines, no yellowish, dull, darker or redder patches, no difference between face and body. Still real skin with fine texture and natural soft shading — not grey, not flat chalk-white and not overexposed; the garments keep their true colours. Bare skin stays this bright even next to the hosiery, so the stockings stand out clearly against it.';
       if (hosiery) J.hosiery = hosiery;
       J.background = bg ? 'Place her naturally inside the room of image #' + bg + ' with matching light and floor contact shadows.'
         : activeBg ? ((preset && BG_TEXT[preset.id]) || 'a clean bright studio') + ', with natural floor contact shadows.'
